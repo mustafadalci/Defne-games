@@ -14,34 +14,46 @@
  */
 window.BOEKEN = [
   {
-    // Woorden van de kaft en het thema. De zinnen zijn eigen korte zinnen, niet uit het boek.
+    // Woorden uit bladzijde 9–23, in de volgorde van het verhaal, met een korte zin uit het boek.
     id: 'ridder-roa', titel: 'Ridder Roa en de gevaarlijke draak', schrijver: 'Pim Lammers', taal: 'nl',
     kleur: '#E8743B', ico: '🐉', omslag: 'boeken/ridder-roa.jpg',
     woorden: [
-      // Les 1: Roa en de draak
-      ['ridder', '🤺', 'Roa is een ridder.'],
-      ['draak', '🐉', 'De draak is groot en zwart.'],
-      ['vuur', '🔥', 'De draak spuwt vuur.'],
-      ['berg', '⛰️', 'Roa staat op een hoge berg.'],
-      ['zwaard', '🗡️', 'Roa heeft een zwaard.'],
-      // Les 2: het land
-      ['kasteel', '🏰', 'Ver weg staat een kasteel.'],
-      ['bos', '🌲', 'Onder de berg is een groot bos.'],
-      ['koning', '🤴', 'De koning woont in het kasteel.'],
-      ['paard', '🐴', 'De ridder rijdt op een paard.'],
-      ['zon', '☀️', 'De zon is fel en geel.'],
-      // Les 3: hoe is de draak?
-      ['staart', '', 'De draak heeft een lange staart.'],
-      ['vleugel', '', 'De draak heeft een rode vleugel.'],
-      ['rook', '💨', 'Er komt rook uit de neus van de draak.'],
-      ['gevaarlijk', '⚠️', 'Pas op, de draak is gevaarlijk!'],
-      ['bang', '😨', 'Ben jij bang voor de draak?'],
-      // Les 4: Roa is dapper
-      ['dapper', '🦁', 'Roa is heel dapper.'],
-      ['schild', '🛡️', 'De ridder heeft een schild.'],
-      ['helm', '🪖', 'Op haar hoofd zit een helm.'],
-      ['haar', '', 'Roa heeft veel krullend haar.'],
-      ['held', '🦸', 'Roa is een echte held!']
+      // Les 1: Feest (blz. 9)
+      ['prinses', '👸', 'Prinses Roa gaat trouwen.'],
+      ['jurk', '👗', 'Ze tilt de jurk op en rent naar buiten.'],
+      ['spiegel', '🪞', 'Ze kijkt in de spiegel naar de witte plofjurk.'],
+      ['nijlpaard', '🦛', 'Ik lijk wel een nijlpaard dat gaat trouwen!'],
+      ['ballonnen', '🎈', 'En ze blazen ballonnen op.'],
+      // Les 2: voetballen in de modder (blz. 9–11)
+      ['feest', '🎉', 'Dit feest is voor de liefde.'],
+      ['voetballen', '⚽', 'Ik ga nu eerst even voetballen!'],
+      ['troon', '🪑', 'Koningin Bella, haar moeder, zit op haar troon.'],
+      ['modder', '🟤', 'Hij zit onder de modder.'],
+      ['pannenkoeken', '🥞', 'Je mag zo veel pannenkoeken eten als je wil.'],
+      // Les 3: De ridders zijn op (blz. 10–13)
+      ['avontuur', '🧭', 'Prinsessen mogen niet op avontuur.'],
+      ['kasteel', '🏰', 'Die moeten thuisblijven in het kasteel.'],
+      ['koningin', '👑', 'Koningin Bella kijkt even boos.'],
+      ['poort', '', 'Dan staan ze vast nog bij de poort.'],
+      ['haai', '🦈', 'Haar favoriete huisdier is een haai.'],
+      // Les 4: prinses Ayla en de draak (blz. 14–16)
+      ['muffin', '🧁', 'Ze pakt een muffin en neemt een hap.'],
+      ['telefoon', '📱', 'Lakei 121 haalt zijn telefoon uit zijn zak.'],
+      ['draak', '🐉', 'In de bergen is ze ontvoerd door een draak.'],
+      ['goud', '🪙', 'En hij krijgt heel veel goud!'],
+      ['stoer', '😎', 'En ze is stoer.'],
+      // Les 5: De laatste ridder (blz. 16–19)
+      ['slim', '🧠', 'En ze is slim.'],
+      ['ridder', '🤺', 'Er is toch een ridder!'],
+      ['helm', '🪖', 'Hij draagt geen helm meer.'],
+      ['zwaard', '🗡️', 'De ridder legt zijn zwaard neer.'],
+      ['onderbroek', '🩲', 'En in zijn onderbroek loopt de ridder weg.'],
+      // Les 6: Het Boek en Een ridder met krullen (blz. 19–23)
+      ['bakker', '🥖', 'Ik word bakker.'],
+      ['boek', '📖', 'Hij haalt een dik boek tevoorschijn.'],
+      ['bad', '🛁', 'Laat snel mijn bad vollopen!'],
+      ['krullen', '🌀', 'Een ridder met mooie, zwarte krullen.'],
+      ['toren', '🗼', 'De poortwachter zit in zijn toren.']
     ]
   },
   {
