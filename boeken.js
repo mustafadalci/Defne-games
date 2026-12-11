@@ -14,6 +14,37 @@
  */
 window.BOEKEN = [
   {
+    // Woorden van de kaft en het thema. De zinnen zijn eigen korte zinnen, niet uit het boek.
+    id: 'ridder-roa', titel: 'Ridder Roa en de gevaarlijke draak', schrijver: 'Pim Lammers', taal: 'nl',
+    kleur: '#E8743B', ico: '🐉', omslag: 'boeken/ridder-roa.jpg',
+    woorden: [
+      // Les 1: Roa en de draak
+      ['ridder', '🤺', 'Roa is een ridder.'],
+      ['draak', '🐉', 'De draak is groot en zwart.'],
+      ['vuur', '🔥', 'De draak spuwt vuur.'],
+      ['berg', '⛰️', 'Roa staat op een hoge berg.'],
+      ['zwaard', '🗡️', 'Roa heeft een zwaard.'],
+      // Les 2: het land
+      ['kasteel', '🏰', 'Ver weg staat een kasteel.'],
+      ['bos', '🌲', 'Onder de berg is een groot bos.'],
+      ['koning', '🤴', 'De koning woont in het kasteel.'],
+      ['paard', '🐴', 'De ridder rijdt op een paard.'],
+      ['zon', '☀️', 'De zon is fel en geel.'],
+      // Les 3: hoe is de draak?
+      ['staart', '', 'De draak heeft een lange staart.'],
+      ['vleugel', '', 'De draak heeft een rode vleugel.'],
+      ['rook', '💨', 'Er komt rook uit de neus van de draak.'],
+      ['gevaarlijk', '⚠️', 'Pas op, de draak is gevaarlijk!'],
+      ['bang', '😨', 'Ben jij bang voor de draak?'],
+      // Les 4: Roa is dapper
+      ['dapper', '🦁', 'Roa is heel dapper.'],
+      ['schild', '🛡️', 'De ridder heeft een schild.'],
+      ['helm', '🪖', 'Op haar hoofd zit een helm.'],
+      ['haar', '', 'Roa heeft veel krullend haar.'],
+      ['held', '🦸', 'Roa is een echte held!']
+    ]
+  },
+  {
     id: 'misem-op-pad', titel: 'Misem gaat op pad', schrijver: 'Voorbeeldboek', taal: 'nl',
     kleur: '#E59A3B', ico: '🐾',
     woorden: [
