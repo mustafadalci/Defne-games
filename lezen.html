@@ -160,10 +160,11 @@ h2 { font-family: var(--display); font-weight: 600; font-size: clamp(1.6rem, 6vw
 @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 
 /* build the word */
-.slots { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.slots { display: flex; gap: 6px; justify-content: center; }
 .slot {
-  width: 54px; height: 64px; border-radius: 14px; border: 3px dashed var(--faint); background: var(--soft);
-  font-family: var(--display); font-weight: 600; font-size: 2.2rem; display: grid; place-items: center; padding: 0;
+  /* long words: the slots get narrower so the word stays on one line */
+  width: min(54px, calc((100vw - 76px) / var(--n, 5) - 6px)); height: 64px; border-radius: 12px; border: 3px dashed var(--faint); background: var(--soft);
+  font-family: var(--display); font-weight: 600; font-size: min(2.2rem, calc((100vw - 76px) / var(--n, 5) * .62)); display: grid; place-items: center; padding: 0;
 }
 .slot.full { border-style: solid; border-color: var(--accent); background: #fff; }
 .slots.right .slot { border-color: var(--good); background: var(--good-soft); color: var(--good-dark); }
@@ -543,7 +544,7 @@ dialog::backdrop { background: rgba(51,35,26,.45); }
     return new RegExp(`(^|[^\\p{L}])(${q})(?=$|[^\\p{L}])`, 'iu');
   }
   const hasZin = w => w.zin && wordRe(w.w).test(w.zin);
-  const canBuild = w => { const n = Array.from(w.w).length; return n >= 2 && n <= 9 && !/\s/.test(w.w); };
+  const canBuild = w => { const n = Array.from(w.w).length; return n >= 2 && n <= 12 && !/\s/.test(w.w); };
 
   // Wrong answers that look a bit like the right one: same first letter, about as long.
   function distractors(word, n, needEmoji) {
@@ -738,7 +739,7 @@ dialog::backdrop { background: rgba(51,35,26,.45); }
       <div class="stage">
         ${it.w.e ? `<div class="big-emoji">${esc(it.w.e)}</div>` : ''}
         ${sayBtn(it.w.w, it.w.e ? 'small' : '')}
-        <div class="slots" id="slots"></div>
+        <div class="slots" id="slots" style="--n:${letters.length}"></div>
       </div>
       <div class="tiles" id="tiles">${tiles.map((t, k) => `<button class="tile" data-k="${k}">${esc(t.c)}</button>`).join('')}</div>`;
     const draw = () => {

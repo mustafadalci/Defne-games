@@ -14,7 +14,7 @@
  */
 window.BOEKEN = [
   {
-    // Woorden uit bladzijde 9–23, in de volgorde van het verhaal, met een korte zin uit het boek.
+    // Woorden uit bladzijde 9–23 voor groep 4, in de volgorde van het verhaal, met een korte zin uit het boek.
     id: 'ridder-roa', titel: 'Ridder Roa en de gevaarlijke draak', schrijver: 'Pim Lammers', taal: 'nl',
     kleur: '#E8743B', ico: '🐉', omslag: 'boeken/ridder-roa.jpg',
     woorden: [
@@ -34,16 +34,16 @@ window.BOEKEN = [
       ['avontuur', '🧭', 'Prinsessen mogen niet op avontuur.'],
       ['kasteel', '🏰', 'Die moeten thuisblijven in het kasteel.'],
       ['koningin', '👑', 'Koningin Bella kijkt even boos.'],
-      ['poort', '', 'Dan staan ze vast nog bij de poort.'],
+      ['uitnodiging', '✉️', 'Ik heb alle ridders van het land een uitnodiging gestuurd!'],
       ['haai', '🦈', 'Haar favoriete huisdier is een haai.'],
       // Les 4: prinses Ayla en de draak (blz. 14–16)
       ['muffin', '🧁', 'Ze pakt een muffin en neemt een hap.'],
       ['telefoon', '📱', 'Lakei 121 haalt zijn telefoon uit zijn zak.'],
       ['draak', '🐉', 'In de bergen is ze ontvoerd door een draak.'],
       ['goud', '🪙', 'En hij krijgt heel veel goud!'],
-      ['stoer', '😎', 'En ze is stoer.'],
+      ['gevaarlijk', '⚠️', 'De draak schijnt heel gevaarlijk te zijn.'],
       // Les 5: De laatste ridder (blz. 16–19)
-      ['slim', '🧠', 'En ze is slim.'],
+      ['poortwachter', '💂', 'Die toet is van de poortwachter.'],
       ['ridder', '🤺', 'Er is toch een ridder!'],
       ['helm', '🪖', 'Hij draagt geen helm meer.'],
       ['zwaard', '🗡️', 'De ridder legt zijn zwaard neer.'],
