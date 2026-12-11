@@ -1,0 +1,989 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lezen met Misem</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="theme-color" content="#2F54B5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Defne">
+<script src="pwa.js" defer></script>
+<script src="boeken.js"></script>
+<style>
+/* Lezen met Misem: a reading game in the style of a language app.
+   Screens: bookshelf → path of lessons for one book → a lesson (one exercise at a time) → lesson done. */
+:root {
+  --paper: #FFF9F0; --ink: #33231A; --muted: #7A6455; --faint: #CDB8A6; --card: #FFFFFF; --line: #EADBCB; --soft: #F6EEE3;
+  --accent: #7A4FD0; --accent-dark: #5A35A8;
+  --good: #2E9E5B; --good-dark: #1F7A42; --good-soft: #E1F4E7;
+  --bad: #E8762C; --bad-dark: #B8561A; --bad-soft: #FDEBDD;
+  --gold: #F4B400;
+  --display: "Fredoka", "Comic Sans MS", system-ui, sans-serif; --body: "Nunito", system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { min-height: 100%; }
+body {
+  margin: 0; font-family: var(--body); color: var(--ink); background: var(--paper);
+  padding: 12px max(14px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
+  -webkit-tap-highlight-color: transparent;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 4px solid var(--accent); outline-offset: 3px; }
+.app { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.app > .app { width: 100%; }
+@media (max-width: 460px) { .brand { font-size: 1.15rem; } .pill { font-size: .95rem; padding: 5px 9px; } .top { gap: 7px; } }
+
+/* Header */
+.top { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 20px; padding: 8px 12px; box-shadow: 0 3px 0 var(--line); }
+.top .home { text-decoration: none; color: inherit; font-size: 1.4rem; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 999px; background: var(--soft); flex: none; }
+.brand { font-family: var(--display); font-weight: 600; font-size: 1.45rem; color: var(--accent); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pill { font-family: var(--display); font-weight: 600; font-size: 1.1rem; background: var(--soft); border-radius: 999px; padding: 6px 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.icon-btn { border: 0; background: var(--soft); border-radius: 999px; width: 44px; height: 44px; font-size: 1.25rem; flex: none; }
+
+h2 { font-family: var(--display); font-weight: 600; font-size: clamp(1.6rem, 6vw, 2.2rem); margin: 0; text-wrap: balance; }
+.sub { margin: 0; font-weight: 700; color: var(--muted); font-size: 1.05rem; }
+
+/* Buttons */
+.btn {
+  border: 0; border-radius: 18px; padding: 14px 22px; font-family: var(--display); font-weight: 600; font-size: 1.35rem;
+  background: var(--accent); color: #fff; box-shadow: 0 5px 0 var(--accent-dark); transition: transform .08s;
+}
+.btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--accent-dark); }
+.btn.green { background: var(--good); box-shadow: 0 5px 0 var(--good-dark); }
+.btn.orange { background: var(--bad); box-shadow: 0 5px 0 var(--bad-dark); }
+.btn.white { background: #fff; color: var(--ink); box-shadow: 0 5px 0 var(--line); border: 2px solid var(--line); }
+.btn:disabled { background: #D9C7B8; box-shadow: 0 5px 0 #BFA996; cursor: default; }
+.link-btn { border: 0; background: none; color: var(--muted); font-weight: 800; text-decoration: underline; padding: 6px; }
+
+/* ---------- Bookshelf ---------- */
+.books { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 18px; }
+.book { border: 0; background: none; padding: 0; text-align: left; display: flex; flex-direction: column; gap: 8px; }
+.cover {
+  aspect-ratio: 3 / 4; border-radius: 6px 16px 16px 6px; overflow: hidden; position: relative; width: 100%;
+  background: var(--kleur, var(--accent)); color: #fff; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; padding: 14px;
+  box-shadow: inset 10px 0 0 rgba(0,0,0,.14), 0 6px 0 rgba(0,0,0,.12), 0 12px 24px rgba(60,30,10,.14);
+}
+.cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cover .ico { font-size: 3.4rem; line-height: 1; }
+.cover .t { font-family: var(--display); font-weight: 600; font-size: 1.25rem; text-align: center; text-wrap: balance; text-shadow: 0 2px 0 rgba(0,0,0,.15); }
+.book .name { font-family: var(--display); font-weight: 600; font-size: 1.15rem; line-height: 1.2; }
+.book .meta { font-weight: 800; color: var(--muted); font-size: .9rem; }
+.bar { height: 10px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.bar > i { display: block; height: 100%; width: 0; background: var(--good); border-radius: inherit; transition: width .4s; }
+.book.new .cover { background: repeating-linear-gradient(45deg, #fff 0 12px, var(--soft) 12px 24px); color: var(--muted); border: 3px dashed var(--faint); box-shadow: none; }
+.tip { background: var(--card); border-radius: 18px; padding: 14px 16px; font-weight: 700; color: var(--muted); box-shadow: 0 3px 0 var(--line); }
+
+/* ---------- Path ---------- */
+.path-head { display: flex; gap: 14px; align-items: center; }
+.path-head .cover { width: 84px; flex: none; padding: 6px; }
+.path-head .cover .ico { font-size: 2rem; }
+.path-head .cover .t { display: none; }
+.tabs { display: flex; gap: 8px; }
+.tab { flex: 1; border: 3px solid var(--line); background: var(--card); border-radius: 16px; padding: 10px; font-family: var(--display); font-weight: 600; font-size: 1.1rem; color: var(--muted); }
+.tab.on { border-color: var(--accent); color: var(--accent); }
+.path { display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 12px 0 30px; }
+.node { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; border: 0; background: none; padding: 0; }
+.node .disc {
+  width: 86px; height: 80px; border-radius: 50%; display: grid; place-items: center; font-size: 2.3rem;
+  background: var(--accent); box-shadow: 0 8px 0 var(--accent-dark); transition: transform .1s;
+}
+.node:active .disc { transform: translateY(4px); box-shadow: 0 4px 0 var(--accent-dark); }
+.node.done .disc { background: var(--gold); box-shadow: 0 8px 0 #C98F00; }
+.node.locked { cursor: default; }
+.node.locked .disc { background: #E3D7CA; box-shadow: 0 8px 0 #CBBBA9; filter: grayscale(1); opacity: .75; }
+.node .lbl { font-family: var(--display); font-weight: 600; font-size: 1rem; color: var(--muted); }
+.node .stars { font-size: 1.05rem; letter-spacing: 2px; color: var(--gold); min-height: 1.2em; }
+.node .stars .off { color: var(--line); }
+.node.now .disc { animation: bob 1.6s ease-in-out infinite; }
+.node .start {
+  position: absolute; top: -40px; background: #fff; color: var(--accent); font-family: var(--display); font-weight: 600; font-size: 1rem;
+  padding: 4px 12px; border-radius: 12px; border: 3px solid var(--line); white-space: nowrap; animation: bob 1.6s ease-in-out infinite;
+}
+.node .start::after { content: ""; position: absolute; left: 50%; bottom: -10px; margin-left: -8px; border: 8px solid transparent; border-top-color: var(--line); border-bottom: 0; }
+@keyframes bob { 50% { transform: translateY(-6px); } }
+
+.wordlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.wrow { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 16px; padding: 10px 12px; box-shadow: 0 3px 0 var(--line); }
+.wrow .e { font-size: 1.8rem; width: 40px; text-align: center; }
+.wrow .w { font-family: var(--display); font-weight: 600; font-size: 1.4rem; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.wrow.locked { opacity: .45; }
+.dots { display: flex; gap: 3px; }
+.dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.dots i.on { background: var(--good); }
+.say { border: 0; background: var(--soft); border-radius: 999px; width: 40px; height: 40px; font-size: 1.1rem; flex: none; }
+
+/* ---------- Lesson ---------- */
+.lesson-top { display: flex; align-items: center; gap: 12px; }
+.lesson-top .icon-btn { font-size: 1.4rem; color: var(--muted); }
+.progress { flex: 1; height: 18px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.progress > i { display: block; height: 100%; width: 0; background: var(--good); border-radius: inherit; transition: width .35s; box-shadow: inset 0 -5px 0 rgba(0,0,0,.08), inset 0 4px 0 rgba(255,255,255,.3); }
+.ex { display: flex; flex-direction: column; gap: 18px; padding-bottom: 170px; }
+.ask { display: flex; align-items: flex-end; gap: 10px; }
+.ask svg { width: 64px; flex: none; }
+.bubble { position: relative; background: var(--card); border: 3px solid var(--line); border-radius: 18px; padding: 10px 14px; font-family: var(--display); font-weight: 600; font-size: 1.35rem; text-wrap: balance; }
+.bubble::before { content: ""; position: absolute; left: -12px; bottom: 14px; border: 9px solid transparent; border-right-color: var(--line); border-left: 0; }
+.stage { background: var(--card); border-radius: 24px; padding: 22px 16px; display: flex; flex-direction: column; align-items: center; gap: 14px; box-shadow: 0 4px 0 var(--line); text-align: center; }
+.big-word { font-family: var(--display); font-weight: 600; font-size: clamp(3rem, 15vw, 5rem); line-height: 1.05; overflow-wrap: anywhere; letter-spacing: 1px; }
+.big-emoji { font-size: clamp(4rem, 18vw, 6rem); line-height: 1; }
+.sentence { font-size: clamp(1.4rem, 5vw, 1.8rem); font-weight: 800; line-height: 1.45; text-wrap: balance; }
+.sentence mark { background: #FFF0B3; color: inherit; border-radius: 6px; padding: 0 4px; }
+.gap { display: inline-block; min-width: 3.2em; border-bottom: 5px dotted var(--muted); color: var(--good); }
+.speaker {
+  border: 0; width: 96px; height: 96px; border-radius: 26px; font-size: 2.8rem; color: #fff;
+  background: #3A7BD5; box-shadow: 0 6px 0 #2958A0;
+}
+.speaker:active { transform: translateY(4px); box-shadow: 0 2px 0 #2958A0; }
+.speaker.small { width: 54px; height: 54px; border-radius: 16px; font-size: 1.5rem; box-shadow: 0 4px 0 #2958A0; }
+.row { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.label { font-family: var(--display); font-weight: 600; color: var(--accent); font-size: 1.1rem; text-transform: uppercase; letter-spacing: 1.5px; }
+
+.opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.opt {
+  border: 3px solid var(--line); background: var(--card); border-radius: 20px; padding: 16px 8px; min-height: 84px;
+  font-family: var(--display); font-weight: 600; font-size: clamp(1.6rem, 6vw, 2.2rem); box-shadow: 0 5px 0 var(--line);
+  overflow-wrap: anywhere;
+}
+.opt.pic { font-size: clamp(2.6rem, 11vw, 3.6rem); }
+.opt:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--line); }
+.opt.right { border-color: var(--good); background: var(--good-soft); color: var(--good-dark); box-shadow: 0 5px 0 var(--good); }
+.opt.wrong { border-color: var(--bad); background: var(--bad-soft); color: var(--bad-dark); box-shadow: 0 5px 0 var(--bad); animation: shake .35s; }
+.opt.dim { opacity: .45; }
+.opts.locked .opt { pointer-events: none; }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+/* build the word */
+.slots { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.slot {
+  width: 54px; height: 64px; border-radius: 14px; border: 3px dashed var(--faint); background: var(--soft);
+  font-family: var(--display); font-weight: 600; font-size: 2.2rem; display: grid; place-items: center; padding: 0;
+}
+.slot.full { border-style: solid; border-color: var(--accent); background: #fff; }
+.slots.right .slot { border-color: var(--good); background: var(--good-soft); color: var(--good-dark); }
+.slots.wrong .slot { border-color: var(--bad); background: var(--bad-soft); animation: shake .35s; }
+.tiles { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.tile {
+  width: 58px; height: 64px; border-radius: 14px; border: 3px solid var(--line); background: #fff; box-shadow: 0 5px 0 var(--line);
+  font-family: var(--display); font-weight: 600; font-size: 2.2rem; padding: 0;
+}
+.tile.used { visibility: hidden; }
+.tile:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--line); }
+
+/* match pairs */
+.pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pairs .col { display: flex; flex-direction: column; gap: 12px; }
+.pairs .opt { min-height: 76px; }
+.opt.sel { border-color: #3A7BD5; background: #E4EEFB; box-shadow: 0 5px 0 #3A7BD5; }
+.opt.gone { visibility: hidden; }
+
+/* read aloud */
+.mic { background: #D94C84; box-shadow: 0 6px 0 #A8325F; }
+.mic.on { animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 6px 0 #A8325F, 0 0 0 14px rgba(217,76,132,.25); } }
+.heard { font-weight: 800; color: var(--muted); min-height: 1.4em; }
+
+/* feedback bar */
+.fb {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  background: var(--good-soft); border-top: 3px solid #BFE5CB; transform: translateY(110%); transition: transform .22s ease-out;
+}
+.fb.show { transform: none; }
+.fb.bad { background: var(--bad-soft); border-top-color: #F6CBA9; }
+.fb.plain { background: var(--paper); border-top-color: var(--line); }
+.fb-in { max-width: 760px; margin: 0 auto; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.fb-msg { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; }
+.fb-msg strong { font-family: var(--display); font-weight: 600; font-size: 1.6rem; color: var(--good-dark); }
+.fb.bad .fb-msg strong { color: var(--bad-dark); }
+.fb-msg span { font-weight: 800; font-size: 1.2rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fb .btn { min-width: 160px; }
+@media (max-width: 520px) { .fb .btn { width: 100%; } .ask svg { width: 52px; } .bubble { font-size: 1.2rem; } }
+
+/* ---------- Done ---------- */
+.done { align-items: center; text-align: center; padding-top: 20px; }
+.done svg { width: 170px; }
+.done .bigstars { font-size: 3.4rem; letter-spacing: 8px; color: var(--gold); }
+.done .bigstars .off { color: var(--line); }
+.stats { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.stat { background: var(--card); border-radius: 18px; padding: 12px 18px; box-shadow: 0 3px 0 var(--line); min-width: 120px; }
+.stat b { display: block; font-family: var(--display); font-weight: 600; font-size: 1.8rem; }
+.stat span { font-weight: 800; color: var(--muted); font-size: .9rem; }
+.jump { animation: jump .6s ease-in-out 3; transform-origin: bottom; }
+@keyframes jump { 50% { transform: translateY(-18px) scaleY(1.04); } }
+.confetti { position: fixed; top: -40px; font-size: 1.8rem; pointer-events: none; z-index: 9; animation: fall linear forwards; }
+@keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
+
+/* ---------- Parent dialog (in Turkish: for mum and dad) ---------- */
+dialog { border: 0; border-radius: 22px; padding: 0; width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 24px); color: var(--ink); background: var(--paper); box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+dialog::backdrop { background: rgba(51,35,26,.45); }
+.dlg { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.dlg h3 { font-family: var(--display); font-weight: 600; font-size: 1.6rem; margin: 0; }
+.dlg label { display: flex; flex-direction: column; gap: 6px; font-weight: 800; }
+.dlg input[type=text], .dlg select, .dlg textarea { font: inherit; font-weight: 700; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line); background: #fff; color: var(--ink); }
+.dlg textarea { min-height: 200px; font-family: ui-monospace, Menlo, monospace; font-size: .95rem; }
+.dlg .hint { font-weight: 700; color: var(--muted); font-size: .92rem; margin: 0; }
+.dlg .row { justify-content: flex-end; }
+.dlg .btn { font-size: 1.1rem; padding: 10px 18px; }
+.coverprev { width: 90px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <a class="home" href="index.html" aria-label="Naar alle spelletjes">🏠</a>
+    <div class="brand" id="brand">Lezen met Misem</div>
+    <span class="pill" id="streak" title="Dagen op rij">🔥 0</span>
+    <span class="pill" id="xp" title="Punten">⭐ 0</span>
+    <button class="icon-btn" id="soundBtn" aria-label="Geluid aan of uit">🔔</button>
+  </header>
+
+  <!-- Bookshelf -->
+  <section id="shelf" class="app">
+    <div>
+      <h2>Kies je boek</h2>
+      <p class="sub">Leer de woorden uit je boek. Daarna kun je het boek zelf lezen!</p>
+    </div>
+    <div class="books" id="books"></div>
+  </section>
+
+  <!-- Path of lessons -->
+  <section id="pathScreen" class="app" hidden>
+    <div class="path-head">
+      <div class="cover" id="pathCover"></div>
+      <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:6px">
+        <h2 id="pathTitle"></h2>
+        <p class="sub" id="pathSub"></p>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab on" id="tabPath">🗺️ Lessen</button>
+      <button class="tab" id="tabWords">📖 Woorden</button>
+    </div>
+    <div class="path" id="path"></div>
+    <div class="wordlist" id="wordlist" hidden></div>
+    <div class="row">
+      <button class="link-btn" id="backShelf">← Andere boeken</button>
+      <button class="link-btn" id="editBook" hidden>✏️ Kitabı düzenle</button>
+    </div>
+  </section>
+
+  <!-- Lesson -->
+  <section id="lesson" class="app" hidden>
+    <div class="lesson-top">
+      <button class="icon-btn" id="quit" aria-label="Stoppen">✕</button>
+      <div class="progress"><i id="prog"></i></div>
+    </div>
+    <div class="ex" id="ex"></div>
+  </section>
+
+  <!-- Lesson done -->
+  <section id="doneScreen" class="app done" hidden></section>
+</div>
+
+<div class="fb" id="fb" aria-live="polite">
+  <div class="fb-in">
+    <div class="fb-msg"><strong id="fbTitle"></strong><span id="fbText"></span></div>
+    <button class="btn green" id="fbNext">Verder</button>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <form class="dlg" method="dialog" id="dlgForm">
+    <h3 id="dlgTitle">Yeni kitap ekle</h3>
+    <p class="hint">En kolayı: kitabın kapağının ve sayfalarının fotoğrafını Claude'a gönderin. Claude, Defne'nin seviyesine uygun kelimeleri seçip resimleri ve cümleleriyle oyuna ekler. Hemen başlamak isterseniz kelimeleri burada kendiniz de yazabilirsiniz.</p>
+    <label>Kitabın adı <input type="text" id="fTitel" required maxlength="60" placeholder="Bijv. Kikker is verliefd"></label>
+    <label>Dil
+      <select id="fTaal"><option value="nl">Nederlands</option><option value="tr">Türkçe</option></select>
+    </label>
+    <label>Kapak fotoğrafı (isteğe bağlı)
+      <input type="file" id="fFoto" accept="image/*">
+    </label>
+    <img id="fPrev" class="coverprev" alt="" hidden>
+    <label>Kelimeler: her satıra bir kelime
+      <textarea id="fWoorden" required placeholder="kikker ; 🐸 ; Kikker zit aan de rand van de vijver.&#10;eend ; 🦆 ; Eend zwemt in het water.&#10;blij ; 😊 ; Kikker is heel blij.&#10;rood"></textarea>
+    </label>
+    <p class="hint">Biçim: <b>kelime ; emoji ; cümle</b>. Emoji ve cümle isteğe bağlı. Cümle kelimeyi içermeli. Her derste 5 yeni kelime olur; en az 4 kelime yazın.</p>
+    <p class="hint" id="fErr" style="color:var(--bad-dark)"></p>
+    <div class="row">
+      <button type="button" class="link-btn" id="fDelete" hidden>Kitabı sil</button>
+      <button type="button" class="btn white" id="fCancel">Vazgeç</button>
+      <button type="submit" class="btn green" id="fSave">Kaydet</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(() => {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.random() * a.length | 0];
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+
+  // ---------- Saved progress ----------
+  const KEY = 'lezen-v1';
+  const fresh = () => ({ xp: 0, streak: 0, last: '', sound: true, books: {}, eigen: [] });
+  let S;
+  try { S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = fresh(); }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+  const bookState = id => (S.books[id] = S.books[id] || { lessen: {}, sterk: {} });
+
+  // ---------- Books ----------
+  function normWord(x) {
+    if (Array.isArray(x)) return { w: String(x[0] || '').trim(), e: String(x[1] || '').trim(), zin: String(x[2] || '').trim() };
+    return { w: String(x.w || x.woord || '').trim(), e: String(x.e || x.emoji || '').trim(), zin: String(x.zin || '').trim() };
+  }
+  function allBooks() {
+    return [...(window.BOEKEN || []), ...S.eigen].map(b => {
+      const seen = new Set();
+      const woorden = (b.woorden || []).map(normWord).filter(w => w.w && !seen.has(w.w.toLowerCase()) && seen.add(w.w.toLowerCase()));
+      return Object.assign({ taal: 'nl', kleur: '#7A4FD0', ico: '📖', les: 5 }, b, { woorden });
+    });
+  }
+  const findBook = id => allBooks().find(b => b.id === id);
+  function lessonsOf(book) {
+    const n = Math.max(3, book.les || 5), out = [];
+    for (let i = 0; i < book.woorden.length; i += n) out.push(book.woorden.slice(i, i + n));
+    // A last lesson with only 1–2 words joins the one before.
+    if (out.length > 1 && out[out.length - 1].length < 3) out[out.length - 2].push(...out.pop());
+    return out;
+  }
+  const doneCount = book => lessonsOf(book).filter((_, i) => bookState(book.id).lessen[i] > 0).length;
+  function coverHTML(book) {
+    const img = book.omslag ? `<img src="${esc(book.omslag)}" alt="" onerror="this.remove()">` : '';
+    return `<span class="ico">${esc(book.ico)}</span><span class="t">${esc(book.titel)}</span>${img}`;
+  }
+
+  // ---------- Sound and speech ----------
+  let actx;
+  function tones(freqs, dur = .11, type = 'sine') {
+    if (!S.sound) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const t0 = actx.currentTime;
+      freqs.forEach((f, i) => {
+        const o = actx.createOscillator(), g = actx.createGain(), t = t0 + i * dur;
+        o.type = type; o.frequency.value = f;
+        g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.16, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + dur * 1.8);
+        o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur * 2);
+      });
+    } catch (e) {}
+  }
+  const sfx = {
+    good: () => tones([660, 880], .1), bad: () => tones([311, 233], .14, 'triangle'),
+    tap: () => tones([520], .05), win: () => tones([523, 659, 784, 1047, 784, 1047], .12)
+  };
+  const LOCALE = { nl: 'nl-NL', tr: 'tr-TR' };
+  function say(text, lang = 'nl', rate = .8) {
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = LOCALE[lang] || lang; u.rate = rate;
+      const vs = speechSynthesis.getVoices().filter(v => (v.lang || '').toLowerCase().replace('_', '-').startsWith(lang));
+      const v = vs.find(v => v.localService && /premium|enhanced|xander|claire|yelda/i.test(v.name)) || vs.find(v => v.localService) || vs[0];
+      if (v) u.voice = v;
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  try { speechSynthesis.getVoices(); } catch (e) {}
+
+  // Speech recognition, where the browser has it (Chrome, Safari). Otherwise reading aloud is checked by Defne herself.
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const norm = (s, lang) => s.toLocaleLowerCase(LOCALE[lang] || 'nl').normalize('NFC').replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  function lev(a, b) {
+    const d = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      let prev = d[0]; d[0] = i;
+      for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; }
+    }
+    return d[b.length];
+  }
+  function heardRight(alts, word, lang) {
+    const w = norm(word, lang), tol = w.length >= 5 ? 1 : 0;
+    return alts.some(a => { const n = norm(a, lang); return n === w || n.split(' ').some(t => lev(t, w) <= tol); });
+  }
+
+  // ---------- Misem ----------
+  function misemSVG(mood = 'happy') {
+    const mouth = mood === 'oh' ? '<ellipse cx="0" cy="-25.6" rx="1.6" ry="1.8" fill="#3A2A1A"/>' : '<path d="M-2.6 -26 Q0 -23.4 2.6 -26" stroke="#3A2A1A" stroke-width="1" fill="none" stroke-linecap="round"/>';
+    const arms = mood === 'cheer'
+      ? '<path d="M-6 -22 Q-12 -30 -13 -38 M6 -22 Q12 -30 13 -38" stroke="#B88A55" stroke-width="2.8" fill="none" stroke-linecap="round"/>'
+      : '<path d="M-4 -23 Q-7.5 -18 -4 -15 M4 -23 Q7.5 -18 4 -15" stroke="#B88A55" stroke-width="2.6" fill="none" stroke-linecap="round"/>';
+    return `<svg viewBox="-24 -46 48 50" aria-hidden="true"><ellipse cx="0" cy="0" rx="10" ry="2.8" fill="#000" opacity=".16"/>
+      <path d="M4 -4 Q18 -2 20 -15" stroke="#C99E66" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+      <path d="M19.6 -12 L20.2 -16" stroke="#4A3524" stroke-width="3.6" stroke-linecap="round"/>
+      <ellipse cx="-3.6" cy="-1.6" rx="3.6" ry="2" fill="#B88A55"/><ellipse cx="3.6" cy="-1.6" rx="3.6" ry="2" fill="#B88A55"/>
+      <ellipse cx="0" cy="-15" rx="8" ry="13.5" fill="#D8B07A"/><ellipse cx="0" cy="-13" rx="5" ry="9" fill="#F2DDB6"/>${arms}
+      <circle cx="-6.2" cy="-36" r="2.4" fill="#4A3524"/><circle cx="6.2" cy="-36" r="2.4" fill="#4A3524"/>
+      <ellipse cx="0" cy="-32" rx="7.5" ry="7" fill="#D8B07A"/><ellipse cx="0" cy="-28.4" rx="3.8" ry="3.2" fill="#ECCD9C"/>
+      <ellipse cx="-3.2" cy="-33.4" rx="2.7" ry="2.2" fill="#4A3524"/><ellipse cx="3.2" cy="-33.4" rx="2.7" ry="2.2" fill="#4A3524"/>
+      <circle cx="-2.7" cy="-33.8" r=".95" fill="#fff"/><circle cx="3.7" cy="-33.8" r=".95" fill="#fff"/>
+      <circle cx="0" cy="-27.8" r="1.3" fill="#3A2A1A"/>${mouth}</svg>`;
+  }
+  const ask = (text, mood) => `<div class="ask">${misemSVG(mood)}<div class="bubble">${text}</div></div>`;
+
+  // ---------- Header ----------
+  function updateTop() {
+    const st = S.last === today() || isYesterday(S.last) ? S.streak : 0;
+    $('#streak').textContent = '🔥 ' + st;
+    $('#xp').textContent = '⭐ ' + S.xp;
+    $('#soundBtn').textContent = S.sound ? '🔔' : '🔕';
+  }
+  function isYesterday(d) { const y = new Date(); y.setDate(y.getDate() - 1); return d === `${y.getFullYear()}-${y.getMonth() + 1}-${y.getDate()}`; }
+  $('#soundBtn').addEventListener('click', () => { S.sound = !S.sound; save(); updateTop(); sfx.tap(); });
+
+  function show(id) {
+    ['shelf', 'pathScreen', 'lesson', 'doneScreen'].forEach(s => { $('#' + s).hidden = s !== id; });
+    $('.top').hidden = id === 'lesson';
+    hideFb();
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- Bookshelf ----------
+  function renderShelf() {
+    updateTop();
+    document.documentElement.style.setProperty('--accent', '#7A4FD0');
+    document.documentElement.style.setProperty('--accent-dark', '#5A35A8');
+    const books = allBooks();
+    $('#books').innerHTML = books.map(b => {
+      const n = lessonsOf(b).length, d = doneCount(b);
+      return `<button class="book" data-id="${esc(b.id)}">
+        <div class="cover" style="--kleur:${esc(b.kleur)}">${coverHTML(b)}</div>
+        <span class="name">${esc(b.titel)}</span>
+        <span class="meta">${b.woorden.length} woorden · ${d}/${n} lessen</span>
+        <div class="bar"><i style="width:${n ? d / n * 100 : 0}%"></i></div>
+      </button>`;
+    }).join('') + `<button class="book new" id="newBook"><div class="cover"><span class="ico">📷</span><span class="t">Nieuw boek</span></div><span class="meta">Voor papa of mama</span></button>`;
+    $('#books').querySelectorAll('.book[data-id]').forEach(el => el.addEventListener('click', () => { sfx.tap(); openBook(el.dataset.id); }));
+    $('#newBook').addEventListener('click', () => openDialog(null));
+    show('shelf');
+  }
+
+  // ---------- Path ----------
+  let curBook = null, pathTab = 'path';
+  function setAccent(color) {
+    document.documentElement.style.setProperty('--accent', color);
+    const n = parseInt(String(color).replace('#', ''), 16);
+    const dark = isNaN(n) ? '#5A35A8' : '#' + [16, 8, 0].map(k => Math.round(((n >> k) & 255) * .72).toString(16).padStart(2, '0')).join('');
+    document.documentElement.style.setProperty('--accent-dark', dark);
+  }
+  function openBook(id) {
+    curBook = findBook(id);
+    pathTab = 'path';
+    if (!curBook) return renderShelf();
+    setAccent(curBook.kleur);
+    renderPath();
+  }
+  function renderPath() {
+    const b = curBook, st = bookState(b.id), ls = lessonsOf(b);
+    updateTop();
+    $('#pathCover').style.setProperty('--kleur', b.kleur);
+    $('#pathCover').innerHTML = coverHTML(b);
+    $('#pathTitle').textContent = b.titel;
+    $('#pathSub').textContent = `${b.schrijver ? b.schrijver + ' · ' : ''}${b.woorden.length} woorden · ${b.taal === 'tr' ? 'Turks' : 'Nederlands'}`;
+    $('#editBook').hidden = !String(b.id).startsWith('eigen-');
+    $('#tabPath').classList.toggle('on', pathTab === 'path');
+    $('#tabWords').classList.toggle('on', pathTab === 'words');
+    $('#path').hidden = pathTab !== 'path';
+    $('#wordlist').hidden = pathTab !== 'words';
+
+    const first = ls.findIndex((_, i) => !(st.lessen[i] > 0));
+    const stars = n => [1, 2, 3].map(k => k <= n ? '★' : '<span class="off">★</span>').join('');
+    let html = '';
+    if (ls.length === 0) html = '<p class="sub">Dit boek heeft nog geen woorden.</p>';
+    ls.forEach((words, i) => {
+      const done = st.lessen[i] > 0, open = i === 0 || st.lessen[i - 1] > 0, now = i === first;
+      const x = Math.round(Math.sin(i * 1.15) * 70);
+      const ico = (words.find(w => w.e) || {}).e || '📖';
+      html += `<button class="node ${done ? 'done' : ''} ${open ? '' : 'locked'} ${now ? 'now' : ''}" data-i="${i}" style="transform:translateX(${x}px)" ${open ? '' : 'aria-disabled="true"'}>
+        ${now ? `<span class="start">${i === 0 && !done ? 'Start!' : 'Verder!'}</span>` : ''}
+        <span class="disc">${open ? esc(ico) : '🔒'}</span>
+        <span class="lbl">Les ${i + 1}</span><span class="stars">${done ? stars(st.lessen[i]) : ''}</span></button>`;
+    });
+    if (ls.length) {
+      const any = ls.some((_, i) => st.lessen[i] > 0), all = first === -1;
+      const x = Math.round(Math.sin(ls.length * 1.15) * 70);
+      html += `<button class="node ${any ? '' : 'locked'} ${all && !(st.lessen.r > 0) ? 'now' : ''} ${st.lessen.r > 0 ? 'done' : ''}" data-i="r" style="transform:translateX(${x}px)">
+        ${all && !(st.lessen.r > 0) ? '<span class="start">Alles!</span>' : ''}
+        <span class="disc">${any ? (all ? '🏆' : '💪') : '🔒'}</span>
+        <span class="lbl">${all ? 'Alle woorden' : 'Oefenen'}</span><span class="stars">${st.lessen.r > 0 ? stars(st.lessen.r) : ''}</span></button>`;
+    }
+    $('#path').innerHTML = html;
+    $('#path').querySelectorAll('.node').forEach(el => el.addEventListener('click', () => {
+      if (el.classList.contains('locked')) { sfx.bad(); return; }
+      startLesson(el.dataset.i === 'r' ? 'r' : +el.dataset.i);
+    }));
+
+    const learned = new Set(ls.flatMap((ws, i) => st.lessen[i] > 0 ? ws.map(w => w.w) : []));
+    $('#wordlist').innerHTML = b.woorden.map((w, i) => {
+      const s = Math.max(0, Math.min(5, st.sterk[w.w] || 0)), on = learned.has(w.w);
+      return `<div class="wrow ${on ? '' : 'locked'}"><span class="e">${esc(w.e || '📝')}</span><span class="w">${esc(w.w)}</span>
+        <span class="dots">${[1, 2, 3, 4, 5].map(k => `<i class="${k <= s ? 'on' : ''}"></i>`).join('')}</span>
+        <button class="say" data-w="${i}" aria-label="Luister">🔊</button></div>`;
+    }).join('');
+    $('#wordlist').querySelectorAll('.say').forEach(el => el.addEventListener('click', () => say(b.woorden[+el.dataset.w].w, b.taal)));
+    show('pathScreen');
+  }
+  $('#tabPath').addEventListener('click', () => { pathTab = 'path'; renderPath(); });
+  $('#tabWords').addEventListener('click', () => { pathTab = 'words'; renderPath(); });
+  $('#backShelf').addEventListener('click', renderShelf);
+  $('#editBook').addEventListener('click', () => openDialog(curBook.id));
+
+  // ---------- Building a lesson ----------
+  const FALLBACK = [['kat', '🐱'], ['vis', '🐟'], ['boom', '🌳'], ['huis', '🏠'], ['maan', '🌙'], ['bal', '⚽'], ['roos', '🌹'], ['aap', '🐒']].map(([w, e]) => ({ w, e, zin: '' }));
+  const lower = (w, lang) => w.toLocaleLowerCase(LOCALE[lang] || 'nl');
+  function wordRe(w) {
+    const q = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(^|[^\\p{L}])(${q})(?=$|[^\\p{L}])`, 'iu');
+  }
+  const hasZin = w => w.zin && wordRe(w.w).test(w.zin);
+  const canBuild = w => { const n = Array.from(w.w).length; return n >= 2 && n <= 9 && !/\s/.test(w.w); };
+
+  // Wrong answers that look a bit like the right one: same first letter, about as long.
+  function distractors(word, n, needEmoji) {
+    const book = curBook, lang = book.taal, target = lower(word.w, lang);
+    let pool = book.woorden.concat(book.taal === 'nl' ? FALLBACK : []);
+    pool = pool.filter(x => lower(x.w, lang) !== target && (!needEmoji || (x.e && x.e !== word.e)));
+    const seen = new Set();
+    pool = pool.filter(x => { const k = needEmoji ? x.e : lower(x.w, lang); return !seen.has(k) && seen.add(k); });
+    return pool.map(x => ({ x, s: (lower(x.w, lang)[0] === target[0] ? 2 : 0) + (Math.abs(x.w.length - word.w.length) <= 1 ? 1 : 0) + Math.random() * 2.2 }))
+      .sort((a, b) => b.s - a.s).slice(0, n).map(o => o.x);
+  }
+
+  function practiceFor(w, k) {
+    const types = [];
+    if (w.e) types.push('woordPlaatje');
+    if (canBuild(w)) types.push('bouw');
+    if (hasZin(w)) types.push('zin');
+    types.push('lees');
+    return types[k % types.length];
+  }
+  function buildLesson(words) {
+    const items = [];
+    // New words two at a time: meet the word, then a first easy exercise.
+    for (let i = 0; i < words.length; i += 2) {
+      const pair = words.slice(i, i + 2);
+      pair.forEach(w => items.push({ t: 'intro', w }));
+      pair.forEach((w, k) => items.push({ t: (k === 1 && w.e) ? 'plaatje' : 'hoor', w }));
+    }
+    // Then practise every word once more, in a mixed order and with mixed exercises.
+    const offset = Math.random() * 4 | 0;
+    shuffle(words.map((w, i) => ({ t: practiceFor(w, i + offset), w }))).forEach(it => items.push(it));
+    const withPic = words.filter(w => w.e);
+    if (withPic.length >= 3) items.push({ t: 'koppel', ws: shuffle(withPic).slice(0, 4) });
+    else items.push({ t: 'lees', w: pick(words) });
+    return items;
+  }
+  function buildReview(words) {
+    const types = w => ['hoor', w.e && 'plaatje', w.e && 'woordPlaatje', canBuild(w) && 'bouw', hasZin(w) && 'zin', 'lees'].filter(Boolean);
+    const items = words.map(w => ({ t: pick(types(w)), w }));
+    const withPic = words.filter(w => w.e);
+    if (withPic.length >= 3) items.splice(Math.min(5, items.length), 0, { t: 'koppel', ws: shuffle(withPic).slice(0, 4) });
+    return items;
+  }
+  function reviewWords(book) {
+    const st = bookState(book.id), ls = lessonsOf(book);
+    const learned = ls.flatMap((ws, i) => st.lessen[i] > 0 ? ws : []);
+    // The weakest words first, a few at random.
+    return shuffle(learned).sort((a, b) => (st.sterk[a.w] || 0) - (st.sterk[b.w] || 0)).slice(0, 8);
+  }
+
+  // ---------- Playing a lesson ----------
+  let L = null;
+  function startLesson(idx) {
+    const words = idx === 'r' ? reviewWords(curBook) : lessonsOf(curBook)[idx];
+    if (!words || !words.length) return;
+    L = { idx, items: idx === 'r' ? buildReview(words) : buildLesson(words), pos: 0, right: 0, wrong: 0, answered: false };
+    show('lesson');
+    renderItem();
+  }
+  $('#quit').addEventListener('click', () => {
+    if (L && L.pos > 0 && !confirm('Wil je stoppen met deze les?')) return;
+    try { speechSynthesis.cancel(); } catch (e) {}
+    stopMic(); L = null; renderPath();
+  });
+
+  function progress() { $('#prog').style.width = (L.pos / L.items.length * 100) + '%'; }
+
+  function renderItem() {
+    progress();
+    hideFb();
+    L.answered = false;
+    const it = L.items[L.pos];
+    const R = { intro, hoor, plaatje, woordPlaatje, bouw, zin, lees, koppel }[it.t];
+    R(it);
+    window.scrollTo(0, 0);
+  }
+  function nextItem() {
+    stopMic();
+    L.pos++;
+    if (L.pos >= L.items.length) finish(); else renderItem();
+  }
+
+  // Strength of a word: goes up when it is right, down when wrong.
+  function grade(word, ok) {
+    const st = bookState(curBook.id);
+    st.sterk[word] = Math.max(0, Math.min(5, (st.sterk[word] || 0) + (ok ? 1 : -1)));
+  }
+  const PRAISE = ['Goed zo!', 'Super!', 'Knap hoor!', 'Top!', 'Wauw!', 'Heel goed!', 'Prima!'];
+  // ok: right or wrong. word: the word object; it is shown (and spoken) under the message.
+  function answer(ok, it, extra) {
+    if (L.answered) return;
+    L.answered = true;
+    const w = it.w;
+    if (ok) { L.right++; sfx.good(); } else {
+      L.wrong++; sfx.bad();
+      if (!it.retry) L.items.push(Object.assign({}, it, { retry: true }));
+    }
+    if (w) grade(w.w, ok);
+    save();
+    showFb(ok ? 'good' : 'bad', ok ? pick(PRAISE) : 'Bijna!', extra != null ? extra : (w ? (ok ? '' : 'Het goede woord is: ') + `<b>${esc(w.w)}</b> ${sayBtn(w.w)}` : ''));
+    if (w && !ok) setTimeout(() => say(w.w, curBook.taal), 350);
+  }
+  const sayBtn = (text, cls = 'small') => `<button class="speaker ${cls}" data-say="${esc(text)}" aria-label="Luister">🔊</button>`;
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-say]');
+    if (b) say(b.dataset.say, curBook ? curBook.taal : 'nl', b.dataset.say.includes(' ') ? .85 : .8);
+  });
+
+  function showFb(kind, title, text, label = 'Verder') {
+    const fb = $('#fb');
+    fb.className = 'fb show ' + (kind === 'bad' ? 'bad' : kind === 'plain' ? 'plain' : '');
+    $('#fbTitle').textContent = title;
+    $('#fbText').innerHTML = text || '';
+    const btn = $('#fbNext');
+    btn.textContent = label;
+    btn.className = 'btn ' + (kind === 'bad' ? 'orange' : kind === 'plain' ? '' : 'green');
+    setTimeout(() => btn.focus({ preventScroll: true }), 50);
+  }
+  function hideFb() { $('#fb').className = 'fb'; fbAction = null; const no = $('#fbNo'); if (no) no.remove(); }
+  // The bottom button goes on to the next exercise, unless an exercise asks for something else first.
+  let fbAction = null;
+  $('#fbNext').addEventListener('click', () => { if (fbAction) fbAction(); else if (L) nextItem(); });
+
+  const EX = () => $('#ex');
+  const lang = () => curBook.taal;
+
+  // 1. Meet a new word.
+  function intro(it) {
+    const w = it.w;
+    const zin = w.zin ? esc(w.zin).replace(wordRe(esc(w.w)), '$1<mark>$2</mark>') : '';
+    EX().innerHTML = ask(it.retry ? 'Weet je het nog?' : 'Een nieuw woord!', 'cheer') + `
+      <div class="stage">
+        ${w.e ? `<div class="big-emoji">${esc(w.e)}</div>` : ''}
+        <div class="big-word">${esc(w.w)}</div>
+        <div class="row">${sayBtn(w.w, '')}</div>
+        ${zin ? `<div class="sentence">${zin}</div><div class="row">${sayBtn(w.zin)}</div>` : ''}
+      </div>`;
+    setTimeout(() => say(w.w, lang()), 250);
+    showFb('plain', 'Lees het woord', 'Tik op 🔊 om het te horen.');
+  }
+
+  // Shared: a grid of answer buttons. One tap answers.
+  function choices(it, opts, isPic, after) {
+    const box = document.createElement('div');
+    box.className = 'opts';
+    box.innerHTML = opts.map((o, i) => `<button class="opt ${isPic ? 'pic' : ''}" data-i="${i}">${esc(isPic ? o.e : o.w)}</button>`).join('');
+    box.addEventListener('click', e => {
+      const b = e.target.closest('.opt');
+      if (!b || L.answered) return;
+      const o = opts[+b.dataset.i], ok = lower(o.w, lang()) === lower(it.w.w, lang());
+      box.classList.add('locked');
+      box.querySelectorAll('.opt').forEach((el, i) => {
+        const right = lower(opts[i].w, lang()) === lower(it.w.w, lang());
+        el.classList.add(right ? 'right' : el === b ? 'wrong' : 'dim');
+      });
+      if (after) after(ok);
+      answer(ok, it);
+      if (ok) say(it.w.w, lang());
+    });
+    return box;
+  }
+
+  // 2. Hear the word, pick the written word.
+  function hoor(it) {
+    const opts = shuffle([it.w, ...distractors(it.w, 3, false)]);
+    EX().innerHTML = ask('Welk woord hoor je?') + `<div class="stage">${sayBtn(it.w.w, '')}<p class="sub">Tik op 🔊 om nog eens te luisteren.</p></div>`;
+    EX().appendChild(choices(it, opts, false));
+    setTimeout(() => say(it.w.w, lang()), 300);
+  }
+
+  // 3. Read the word, pick the picture.
+  function plaatje(it) {
+    const opts = shuffle([it.w, ...distractors(it.w, 3, true)]);
+    EX().innerHTML = ask('Welk plaatje hoort bij dit woord?') + `<div class="stage"><div class="big-word">${esc(it.w.w)}</div></div>`;
+    EX().appendChild(choices(it, opts, true));
+  }
+
+  // 4. See the picture, pick the written word.
+  function woordPlaatje(it) {
+    const opts = shuffle([it.w, ...distractors(it.w, 3, false)]);
+    EX().innerHTML = ask('Welk woord past bij het plaatje?') + `<div class="stage"><div class="big-emoji">${esc(it.w.e)}</div></div>`;
+    EX().appendChild(choices(it, opts, false));
+  }
+
+  // 5. Build the word from letters.
+  function bouw(it) {
+    const letters = Array.from(it.w.w);
+    let tiles = shuffle(letters.map((c, i) => ({ c, i })));
+    for (let n = 0; n < 5 && letters.length > 1 && tiles.map(t => t.c).join('') === letters.join(''); n++) tiles = shuffle(tiles);
+    const placed = []; // tile index per slot
+    EX().innerHTML = ask('Maak het woord!') + `
+      <div class="stage">
+        ${it.w.e ? `<div class="big-emoji">${esc(it.w.e)}</div>` : ''}
+        ${sayBtn(it.w.w, it.w.e ? 'small' : '')}
+        <div class="slots" id="slots"></div>
+      </div>
+      <div class="tiles" id="tiles">${tiles.map((t, k) => `<button class="tile" data-k="${k}">${esc(t.c)}</button>`).join('')}</div>`;
+    const draw = () => {
+      $('#slots').innerHTML = letters.map((_, s) => `<button class="slot ${placed[s] != null ? 'full' : ''}" data-s="${s}" aria-label="Letter ${s + 1}">${placed[s] != null ? esc(tiles[placed[s]].c) : ''}</button>`).join('');
+      $('#tiles').querySelectorAll('.tile').forEach(el => el.classList.toggle('used', placed.includes(+el.dataset.k)));
+    };
+    draw();
+    $('#tiles').addEventListener('click', e => {
+      const b = e.target.closest('.tile');
+      if (!b || L.answered || b.classList.contains('used')) return;
+      const free = letters.findIndex((_, s) => placed[s] == null);
+      if (free < 0) return;
+      placed[free] = +b.dataset.k; sfx.tap(); draw();
+      if (letters.every((_, s) => placed[s] != null)) {
+        const made = placed.map(k => tiles[k].c).join('');
+        const ok = made === letters.join('');
+        $('#slots').classList.add(ok ? 'right' : 'wrong');
+        answer(ok, it);
+        if (ok) say(it.w.w, lang());
+      }
+    });
+    $('#slots').addEventListener('click', e => {
+      const b = e.target.closest('.slot');
+      if (!b || L.answered) return;
+      const s = +b.dataset.s;
+      if (placed[s] == null) return;
+      // Take this letter and every letter after it back.
+      for (let k = s; k < letters.length; k++) placed[k] = null;
+      draw();
+    });
+    setTimeout(() => say(it.w.w, lang()), 300);
+  }
+
+  // 6. Which word fits in the sentence?
+  function zin(it) {
+    const parts = it.w.zin.split(wordRe(it.w.w));
+    // split with two groups gives [before, lead, word, after]
+    const before = parts[0] + (parts[1] || ''), after = parts.slice(3).join('');
+    const gapHTML = `${esc(before)}<span class="gap" id="gap">&nbsp;</span>${esc(after)}`;
+    const opts = shuffle([it.w, ...distractors(it.w, 2, false)]);
+    EX().innerHTML = ask('Welk woord past in de zin?') + `<div class="stage"><div class="sentence">${gapHTML}</div></div>`;
+    EX().appendChild(choices(it, opts, false, ok => {
+      $('#gap').textContent = parts[2];
+      $('#gap').style.color = ok ? 'var(--good)' : 'var(--bad-dark)';
+      if (ok) setTimeout(() => say(it.w.zin, lang(), .85), 900);
+    }));
+  }
+
+  // 7. Read the word aloud. With a microphone the game listens; otherwise Defne checks herself.
+  let rec = null;
+  function stopMic() { if (rec) { try { rec.abort(); } catch (e) {} rec = null; } }
+  function lees(it) {
+    let tries = 0;
+    EX().innerHTML = ask('Lees dit woord hardop!') + `
+      <div class="stage">
+        <div class="big-word">${esc(it.w.w)}</div>
+        <div class="row" id="leesBtns">
+          ${SR ? '<button class="speaker mic" id="mic" aria-label="Ik lees het voor">🎤</button>' : ''}
+          <button class="btn green" id="readDone">Ik heb het gelezen!</button>
+        </div>
+        <p class="heard" id="heard">${SR ? 'Tik op 🎤 en lees het woord voor.' : ''}</p>
+      </div>`;
+    const selfCheck = () => {
+      stopMic();
+      say(it.w.w, lang());
+      $('#leesBtns').innerHTML = `${sayBtn(it.w.w, '')}`;
+      $('#heard').textContent = 'Zo klinkt het. Had jij het goed?';
+      showFbChoice(it);
+    };
+    $('#readDone').addEventListener('click', selfCheck);
+    const mic = $('#mic');
+    if (mic) mic.addEventListener('click', () => {
+      if (rec) return;
+      let got = false;
+      try {
+        rec = new SR();
+        rec.lang = LOCALE[lang()] || 'nl-NL'; rec.interimResults = false; rec.maxAlternatives = 5; rec.continuous = false;
+        rec.onresult = e => {
+          got = true;
+          const alts = Array.from(e.results[0] || []).map(a => a.transcript);
+          rec = null; mic.classList.remove('on');
+          if (heardRight(alts, it.w.w, lang())) { $('#heard').textContent = 'Ik hoorde: ' + it.w.w; answer(true, it); say(it.w.w, lang()); return; }
+          tries++;
+          $('#heard').textContent = alts[0] ? `Ik hoorde: "${alts[0]}". ${tries < 2 ? 'Probeer nog eens!' : ''}` : 'Ik hoorde niks. Probeer nog eens!';
+          if (tries >= 2) selfCheck();
+        };
+        rec.onerror = ev => {
+          rec = null; mic.classList.remove('on');
+          if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { mic.remove(); $('#heard').textContent = 'De microfoon mag niet. Lees het woord en tik op de groene knop.'; }
+          else if (!got) $('#heard').textContent = 'Ik hoorde niks. Probeer nog eens!';
+        };
+        rec.onend = () => { rec = null; mic.classList.remove('on'); };
+        rec.start();
+        mic.classList.add('on');
+        $('#heard').textContent = 'Ik luister… 👂';
+      } catch (e) { rec = null; mic.remove(); $('#heard').textContent = 'Lees het woord en tik op de groene knop.'; }
+    });
+  }
+  // Two buttons in the bottom bar: "yes, I had it right" / "not yet".
+  function showFbChoice(it) {
+    showFb('plain', 'Had je het goed?', '', '👍 Ja!');
+    const no = document.createElement('button');
+    no.className = 'btn white'; no.id = 'fbNo'; no.textContent = '🙈 Nog niet';
+    $('#fbNext').before(no);
+    const done = ok => { no.remove(); fbAction = null; L.answered = false; answer(ok, it, ok ? 'Goed gelezen!' : 'Geeft niks. Dit woord komt straks nog een keer.'); };
+    fbAction = () => done(true);
+    no.addEventListener('click', () => done(false));
+  }
+
+  // 8. Match words and pictures.
+  function koppel(it) {
+    const ws = it.ws, left = shuffle(ws), right = shuffle(ws);
+    let sel = null, matched = 0, misses = 0;
+    EX().innerHTML = ask('Zoek de paren!') + `<div class="pairs">
+      <div class="col">${left.map(w => `<button class="opt" data-side="w" data-w="${esc(w.w)}">${esc(w.w)}</button>`).join('')}</div>
+      <div class="col">${right.map(w => `<button class="opt pic" data-side="e" data-w="${esc(w.w)}">${esc(w.e)}</button>`).join('')}</div></div>`;
+    const box = EX().querySelector('.pairs');
+    box.addEventListener('click', e => {
+      const b = e.target.closest('.opt');
+      if (!b || b.classList.contains('right') || L.answered) return;
+      if (!sel || sel.dataset.side === b.dataset.side) {
+        box.querySelectorAll('.sel').forEach(x => x.classList.remove('sel'));
+        sel = b; b.classList.add('sel'); sfx.tap();
+        if (b.dataset.side === 'w') say(b.dataset.w, lang());
+        return;
+      }
+      const a = sel; sel = null; a.classList.remove('sel');
+      if (a.dataset.w === b.dataset.w) {
+        [a, b].forEach(x => { x.classList.add('right'); setTimeout(() => x.classList.add('gone'), 450); });
+        sfx.good(); say(a.dataset.w, lang());
+        if (++matched === ws.length) {
+          L.answered = true;
+          if (misses === 0) L.right++; else L.wrong++;
+          setTimeout(() => showFb('good', misses === 0 ? 'Alles goed!' : pick(PRAISE), 'Alle paren gevonden!'), 500);
+        }
+      } else {
+        misses++; sfx.bad();
+        [a, b].forEach(x => { x.classList.add('wrong'); setTimeout(() => x.classList.remove('wrong'), 400); });
+      }
+    });
+  }
+
+  // ---------- Lesson done ----------
+  function finish() {
+    progress();
+    const st = bookState(curBook.id);
+    const stars = L.wrong <= 1 ? 3 : L.wrong <= 3 ? 2 : 1;
+    const gained = L.right + 5;
+    st.lessen[L.idx] = Math.max(st.lessen[L.idx] || 0, stars);
+    S.xp += gained;
+    if (S.last !== today()) { S.streak = isYesterday(S.last) ? S.streak + 1 : 1; S.last = today(); }
+    save();
+    const total = L.right + L.wrong;
+    const starHTML = [1, 2, 3].map(k => k <= stars ? '★' : '<span class="off">★</span>').join('');
+    const ls = lessonsOf(curBook);
+    const last = L.idx !== 'r' && ls.every((_, i) => st.lessen[i] > 0) && L.idx === ls.length - 1;
+    $('#doneScreen').innerHTML = `
+      <div class="jump">${misemSVG('cheer')}</div>
+      <h2>${last ? 'Je kent alle woorden van het boek!' : L.idx === 'r' ? 'Goed geoefend!' : 'Les klaar!'}</h2>
+      <div class="bigstars">${starHTML}</div>
+      <div class="stats">
+        <div class="stat"><b>+${gained}</b><span>⭐ punten</span></div>
+        <div class="stat"><b>${total ? Math.round(L.right / total * 100) : 100}%</b><span>🎯 goed</span></div>
+        <div class="stat"><b>${S.streak}</b><span>🔥 dagen op rij</span></div>
+      </div>
+      ${last ? '<p class="sub">Pak het boek en lees het zelf. Je kunt het! 📖</p>' : ''}
+      <button class="btn green" id="doneBtn">Verder</button>`;
+    $('#doneBtn').addEventListener('click', () => { L = null; renderPath(); });
+    show('doneScreen');
+    updateTop();
+    sfx.win();
+    confetti();
+  }
+  function confetti() {
+    const bits = ['🎉', '⭐', '✨', '🎈', '📚', '💜', '🌟'];
+    for (let i = 0; i < 26; i++) {
+      const s = document.createElement('span');
+      s.className = 'confetti'; s.textContent = pick(bits);
+      s.style.left = Math.random() * 100 + 'vw';
+      s.style.animationDuration = (1.8 + Math.random() * 1.6) + 's';
+      s.style.animationDelay = Math.random() * .6 + 's';
+      document.body.appendChild(s);
+      setTimeout(() => s.remove(), 4200);
+    }
+  }
+
+  // ---------- Parent dialog: add or edit a book by hand ----------
+  const dlg = $('#dlg');
+  let editId = null, fotoData = null;
+  function openDialog(id) {
+    editId = id; fotoData = null;
+    const b = id ? S.eigen.find(x => x.id === id) : null;
+    $('#dlgTitle').textContent = b ? 'Kitabı düzenle' : 'Yeni kitap ekle';
+    $('#fTitel').value = b ? b.titel : '';
+    $('#fTaal').value = b ? b.taal : 'nl';
+    $('#fWoorden').value = b ? b.woorden.map(w => [w[0], w[1], w[2]].filter((v, i, a) => v || a.slice(i).some(Boolean)).join(' ; ')).join('\n') : '';
+    $('#fFoto').value = '';
+    fotoData = b ? b.omslag || null : null;
+    $('#fPrev').hidden = !fotoData; if (fotoData) $('#fPrev').src = fotoData;
+    $('#fDelete').hidden = !b;
+    $('#fErr').textContent = '';
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+  }
+  const closeDlg = () => { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); };
+  $('#fCancel').addEventListener('click', closeDlg);
+  // Cover photo: made small so it fits in the browser's storage.
+  $('#fFoto').addEventListener('change', e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const img = new Image(), url = URL.createObjectURL(f);
+    img.onload = () => {
+      const W = 360, scale = Math.min(1, W / img.width), c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      fotoData = c.toDataURL('image/jpeg', .72);
+      $('#fPrev').src = fotoData; $('#fPrev').hidden = false;
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  });
+  $('#dlgForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const titel = $('#fTitel').value.trim();
+    const woorden = $('#fWoorden').value.split('\n').map(l => l.split(/\s*[;|\t]\s*/).map(s => s.trim())).filter(p => p[0]).map(p => [p[0], p[1] || '', p.slice(2).join('; ')]);
+    if (!titel) { $('#fErr').textContent = 'Kitabın adını yazın.'; return; }
+    if (woorden.length < 4) { $('#fErr').textContent = 'En az 4 kelime yazın.'; return; }
+    const colors = ['#7A4FD0', '#2E9E5B', '#D94C84', '#3A7BD5', '#E59A3B', '#2EC4B6', '#D63B2F'];
+    const old = editId ? S.eigen.find(x => x.id === editId) : null;
+    const book = { id: old ? old.id : 'eigen-' + Date.now(), titel, taal: $('#fTaal').value, kleur: old ? old.kleur : pick(colors), ico: (woorden.find(w => w[1]) || [])[1] || '📖', woorden };
+    if (fotoData) book.omslag = fotoData;
+    if (old) S.eigen[S.eigen.indexOf(old)] = book; else S.eigen.push(book);
+    try { localStorage.setItem(KEY, JSON.stringify(S)); }
+    catch (err) { if (!old) S.eigen.pop(); $('#fErr').textContent = 'Kaydedilemedi: tarayıcının hafızası dolu. Kapak fotoğrafı olmadan deneyin.'; return; }
+    closeDlg();
+    openBook(book.id);
+  });
+  $('#fDelete').addEventListener('click', () => {
+    if (!editId || !confirm('Bu kitap ve ilerlemesi silinsin mi?')) return;
+    S.eigen = S.eigen.filter(x => x.id !== editId);
+    delete S.books[editId];
+    save(); closeDlg(); renderShelf();
+  });
+
+  renderShelf();
+})();
+</script>
+</body>
+</html>
