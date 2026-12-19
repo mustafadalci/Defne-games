@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>De kamer van Defne</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="theme-color" content="#2F54B5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Defne">
+<script src="pwa.js" defer></script>
+<style>
+/* De kamer van Defne (an idea by Defne): a messy room. Clean it up, then a parcel arrives;
+   unpack it and put every new thing in its place. The room keeps everything from earlier days.
+   The room is drawn in a 1000 × 625 coordinate space; things in it are placed in % of that. */
+:root {
+  --paper: #FFF9F0; --ink: #33231A; --muted: #7A6455; --card: #FFFFFF; --line: #EADBCB; --soft: #F6EEE3;
+  --accent: #2EA8A0; --accent-dark: #1E7C76; --good: #2E9E5B;
+  --wall: #F7D9E3; --rug: #B8A6F0;
+  --display: "Fredoka", "Comic Sans MS", system-ui, sans-serif; --body: "Nunito", system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { min-height: 100%; }
+body {
+  margin: 0; font-family: var(--body); color: var(--ink); background: var(--paper);
+  padding: 10px max(12px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 4px solid var(--accent); outline-offset: 3px; }
+.app { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+
+.top { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 20px; padding: 8px 12px; box-shadow: 0 3px 0 var(--line); }
+.home { text-decoration: none; color: inherit; font-size: 1.4rem; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 999px; background: var(--soft); flex: none; }
+.brand { font-family: var(--display); font-weight: 600; font-size: 1.45rem; color: var(--accent-dark); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.steps { display: flex; gap: 6px; }
+.step { font-family: var(--display); font-weight: 600; font-size: .95rem; padding: 5px 12px; border-radius: 999px; background: var(--soft); color: var(--muted); border: 2px solid transparent; white-space: nowrap; }
+.step.now { border-color: var(--accent); color: var(--accent-dark); background: #fff; }
+.step.ok { background: var(--good); color: #fff; }
+.pill { font-family: var(--display); font-weight: 600; font-size: 1.1rem; background: var(--soft); border-radius: 999px; padding: 6px 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.icon-btn { border: 0; background: var(--soft); border-radius: 999px; width: 44px; height: 44px; font-size: 1.25rem; flex: none; }
+@media (max-width: 700px) { .step span { display: none; } .step { padding: 5px 9px; } .brand { font-size: 1.15rem; } }
+@media (max-width: 520px) { .brand { display: none; } .steps { margin-right: auto; } }
+
+/* ---------- The room ---------- */
+.room {
+  /* as big as fits, leaving room for the header, Misem and the parcel tray below */
+  position: relative; width: min(100%, calc((100dvh - 250px) * 1.6)); min-width: min(100%, 320px); margin: 0 auto;
+  aspect-ratio: 1000 / 625; border-radius: 20px; overflow: hidden;
+  container-type: inline-size; touch-action: none; box-shadow: 0 6px 0 var(--line), 0 14px 28px rgba(60,30,10,.12);
+  background: var(--wall);
+}
+.room > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.thing {
+  position: absolute; transform: translate(-50%, -50%) rotate(var(--r, 0deg)); font-size: 5.6cqw; line-height: 1;
+  touch-action: none; cursor: grab; filter: drop-shadow(0 .25cqw 0 rgba(0,0,0,.18));
+}
+.thing.lifted { opacity: 0; }
+.decor { position: absolute; transform: translate(-50%, -50%); font-size: 5.6cqw; line-height: 1; filter: drop-shadow(0 .25cqw 0 rgba(0,0,0,.15)); cursor: pointer; }
+.decor.pop { animation: pop .45s ease-out; }
+@keyframes pop { 0% { transform: translate(-50%, -50%) scale(.3); } 70% { transform: translate(-50%, -50%) scale(1.25); } 100% { transform: translate(-50%, -50%) scale(1); } }
+.decor.big { font-size: 7.4cqw; }
+.shadow { position: absolute; transform: translate(-50%, -50%); font-size: 5.6cqw; line-height: 1; filter: brightness(0); opacity: .2; pointer-events: none; animation: breathe 1.6s ease-in-out infinite; }
+.shadow.big { font-size: 7.4cqw; }
+@keyframes breathe { 50% { opacity: .32; } }
+
+/* where the mess goes */
+.dest { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; pointer-events: none; transition: transform .15s; }
+.dest .ico { font-size: 7cqw; line-height: 1; filter: drop-shadow(0 .3cqw 0 rgba(0,0,0,.18)); }
+.dest .lbl { font-family: var(--display); font-weight: 600; font-size: 1.7cqw; background: rgba(255,255,255,.85); border-radius: 1cqw; padding: .1cqw .8cqw; margin-top: -.3cqw; white-space: nowrap; }
+.dest.hover { transform: translate(-50%, -50%) scale(1.18); }
+.dest.gulp { animation: gulp .4s; }
+@keyframes gulp { 40% { transform: translate(-50%, -50%) scale(1.25, .85); } }
+.chest { width: 12cqw; height: 7cqw; position: relative; }
+.chest::before { content: ""; position: absolute; inset: 1.6cqw 0 0 0; background: #C9773A; border-radius: .6cqw; box-shadow: inset 0 -.8cqw 0 rgba(0,0,0,.15); }
+.chest::after { content: ""; position: absolute; left: -.5cqw; right: -.5cqw; top: 0; height: 2.2cqw; background: #E08A45; border-radius: 1.2cqw 1.2cqw .4cqw .4cqw; }
+.chest i { position: absolute; z-index: 1; left: 50%; top: 3.6cqw; transform: translateX(-50%); font-style: normal; font-size: 2.6cqw; }
+
+.stain { position: absolute; transform: translate(-50%, -50%); touch-action: none; cursor: crosshair; }
+.stain.mud {
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 40%, #6B4426 0 30%, transparent 31%), radial-gradient(circle at 65% 55%, #7A5030 0 34%, transparent 35%),
+              radial-gradient(circle at 45% 70%, #5E3A1F 0 24%, transparent 25%), radial-gradient(ellipse at 50% 50%, rgba(110,70,40,.75) 0 55%, transparent 70%);
+}
+.stain.scribble { font-family: var(--display); font-weight: 600; color: #D23B6E; font-size: 3.6cqw; transform: translate(-50%, -50%) rotate(-12deg); white-space: nowrap; }
+.stain.web { font-size: 8cqw; line-height: 1; opacity: .85; }
+.sparkle { position: absolute; transform: translate(-50%, -50%); font-size: 5cqw; pointer-events: none; animation: sparkle .8s ease-out forwards; }
+@keyframes sparkle { from { transform: translate(-50%, -50%) scale(.4); opacity: 1; } to { transform: translate(-50%, -90%) scale(1.5); opacity: 0; } }
+
+.parcel { position: absolute; transform: translate(-50%, -50%); border: 0; background: none; padding: 0; font-size: 9cqw; line-height: 1; filter: drop-shadow(0 .4cqw 0 rgba(0,0,0,.2)); animation: arrive .7s ease-out; }
+.parcel::after { content: "🎀"; position: absolute; font-size: 4cqw; left: 50%; top: -1.4cqw; transform: translateX(-50%); }
+.parcel.shake { animation: shake .35s; }
+.parcel.open { animation: openup .5s ease-in forwards; }
+@keyframes arrive { from { transform: translate(60%, -50%); opacity: 0; } }
+@keyframes shake { 25% { transform: translate(-50%, -50%) rotate(-10deg); } 75% { transform: translate(-50%, -50%) rotate(10deg); } }
+@keyframes openup { to { transform: translate(-50%, -80%) scale(1.4); opacity: 0; } }
+
+.night { position: absolute; inset: 0; background: #1B1E4B; opacity: 0; pointer-events: none; transition: opacity .7s; display: grid; place-items: center; color: #fff; font-family: var(--display); font-weight: 600; font-size: 4.4cqw; text-align: center; }
+.night.on { opacity: .92; }
+
+/* the thing under the finger while dragging */
+.ghost { position: fixed; z-index: 20; transform: translate(-50%, -60%) scale(1.15); pointer-events: none; line-height: 1; filter: drop-shadow(0 6px 4px rgba(0,0,0,.25)); }
+.ghost.fly { transition: left .35s ease-in, top .35s ease-in, transform .35s ease-in, opacity .35s; transform: translate(-50%, -50%) scale(.2); opacity: 0; }
+.ghost.back { transition: left .3s ease-out, top .3s ease-out, transform .3s; transform: translate(-50%, -50%) scale(1); }
+.sponge { position: fixed; z-index: 20; font-size: 46px; transform: translate(-50%, -50%); pointer-events: none; }
+
+/* ---------- Under the room ---------- */
+.helper { display: flex; align-items: center; gap: 10px; }
+.helper svg { width: 62px; flex: none; }
+.bubble { position: relative; flex: 1; background: var(--card); border: 3px solid var(--line); border-radius: 18px; padding: 10px 14px; font-family: var(--display); font-weight: 600; font-size: 1.3rem; min-height: 54px; display: flex; align-items: center; gap: 10px; }
+.bubble::before { content: ""; position: absolute; left: -12px; top: 50%; margin-top: -9px; border: 9px solid transparent; border-right-color: var(--line); border-left: 0; }
+.say { border: 0; background: var(--soft); border-radius: 999px; width: 40px; height: 40px; font-size: 1.1rem; flex: none; margin-left: auto; }
+
+.tray { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; background: var(--card); border-radius: 20px; padding: 12px; box-shadow: 0 3px 0 var(--line); touch-action: none; }
+.tray-item { border: 3px solid var(--line); background: #fff; border-radius: 18px; padding: 8px 12px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; touch-action: none; cursor: grab; box-shadow: 0 4px 0 var(--line); animation: drop .5s ease-out backwards; }
+.tray-item .e { font-size: 2.6rem; line-height: 1.1; }
+.tray-item .w { font-family: var(--display); font-weight: 600; font-size: 1.1rem; }
+.tray-item.lifted { opacity: .25; }
+@keyframes drop { from { transform: translateY(-60px) scale(.4); opacity: 0; } }
+
+.panel { display: flex; flex-direction: column; align-items: center; gap: 10px; background: var(--card); border-radius: 20px; padding: 14px; box-shadow: 0 3px 0 var(--line); }
+.panel p { margin: 0; font-weight: 800; color: var(--muted); }
+.swatches { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.swatch { width: 46px; height: 46px; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 0 0 2px var(--line); }
+.swatch.on { box-shadow: 0 0 0 4px var(--accent); }
+.btn { border: 0; border-radius: 18px; padding: 12px 24px; font-family: var(--display); font-weight: 600; font-size: 1.35rem; background: var(--accent); color: #fff; box-shadow: 0 5px 0 var(--accent-dark); }
+.btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--accent-dark); }
+.confetti { position: fixed; top: -40px; font-size: 1.8rem; pointer-events: none; z-index: 30; animation: fall linear forwards; }
+@keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <a class="home" href="index.html" aria-label="Naar alle spelletjes">🏠</a>
+    <div class="brand">De kamer van Defne</div>
+    <div class="steps">
+      <span class="step" id="st1">🧹 <span>Opruimen</span></span>
+      <span class="step" id="st2">📦 <span>Pakket</span></span>
+      <span class="step" id="st3">🛋️ <span>Inrichten</span></span>
+    </div>
+    <span class="pill" id="left" title="Nog te doen">✨ 0</span>
+    <button class="icon-btn" id="soundBtn" aria-label="Geluid aan of uit">🔔</button>
+  </header>
+
+  <div class="room" id="room">
+    <svg viewBox="0 0 1000 625" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <pattern id="dots" width="40" height="40" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="3" fill="#fff" opacity=".45"/><circle cx="30" cy="30" r="3" fill="#fff" opacity=".45"/></pattern>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7EC8F5"/><stop offset="1" stop-color="#CDEBFF"/></linearGradient>
+      </defs>
+      <!-- wall -->
+      <rect width="1000" height="440" style="fill: var(--wall)"/>
+      <rect width="1000" height="440" fill="url(#dots)"/>
+      <!-- floor -->
+      <rect y="432" width="1000" height="193" fill="#D9A66B"/>
+      <g stroke="#C08A52" stroke-width="3">
+        <line x1="0" y1="480" x2="1000" y2="480"/><line x1="0" y1="530" x2="1000" y2="530"/><line x1="0" y1="580" x2="1000" y2="580"/>
+        <line x1="180" y1="432" x2="180" y2="480"/><line x1="520" y1="432" x2="520" y2="480"/><line x1="760" y1="432" x2="760" y2="480"/>
+        <line x1="90" y1="480" x2="90" y2="530"/><line x1="400" y1="480" x2="400" y2="530"/><line x1="880" y1="480" x2="880" y2="530"/>
+        <line x1="260" y1="530" x2="260" y2="580"/><line x1="640" y1="530" x2="640" y2="580"/><line x1="140" y1="580" x2="140" y2="625"/><line x1="720" y1="580" x2="720" y2="625"/>
+      </g>
+      <rect y="424" width="1000" height="14" fill="#fff"/>
+      <!-- rug -->
+      <ellipse cx="470" cy="548" rx="230" ry="58" style="fill: var(--rug)" opacity=".85"/>
+      <ellipse cx="470" cy="548" rx="200" ry="44" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="14 10" opacity=".7"/>
+      <!-- window -->
+      <rect x="393" y="52" width="214" height="190" rx="8" fill="#fff"/>
+      <rect x="406" y="65" width="188" height="164" fill="url(#sky)"/>
+      <circle cx="555" cy="100" r="22" fill="#FFD84A"/>
+      <g fill="#fff"><circle cx="450" cy="120" r="16"/><circle cx="470" cy="112" r="20"/><circle cx="492" cy="122" r="15"/></g>
+      <path d="M406 229 Q450 200 500 214 Q550 196 594 220 L594 229 Z" fill="#7CC67A"/>
+      <rect x="496" y="65" width="8" height="164" fill="#fff"/><rect x="406" y="143" width="188" height="8" fill="#fff"/>
+      <path d="M380 44 L430 44 Q414 150 438 250 L380 250 Z" fill="#FF8FB1"/><path d="M620 44 L570 44 Q586 150 562 250 L620 250 Z" fill="#FF8FB1"/>
+      <rect x="372" y="36" width="256" height="12" rx="6" fill="#B5793F"/>
+      <rect x="378" y="240" width="244" height="16" rx="4" fill="#fff"/>
+      <!-- door -->
+      <rect x="858" y="118" width="124" height="316" rx="6" fill="#B5793F"/>
+      <rect x="874" y="136" width="92" height="120" rx="6" fill="#C98C55"/><rect x="874" y="274" width="92" height="140" rx="6" fill="#C98C55"/>
+      <circle cx="878" cy="290" r="8" fill="#F4C542"/>
+      <!-- bed -->
+      <rect x="18" y="262" width="30" height="190" rx="10" fill="#8C5A3C"/>
+      <rect x="38" y="352" width="300" height="74" rx="8" fill="#8C5A3C"/>
+      <rect x="48" y="420" width="18" height="30" fill="#6E4630"/><rect x="310" y="420" width="18" height="30" fill="#6E4630"/>
+      <rect x="40" y="326" width="298" height="46" rx="16" fill="#8EC5FF"/>
+      <path d="M140 330 Q220 320 336 334 L336 372 L140 372 Z" fill="#6FAEF0"/>
+      <rect x="54" y="306" width="80" height="34" rx="14" fill="#fff"/>
+      <!-- shelf over the desk -->
+      <rect x="636" y="172" width="210" height="12" rx="3" fill="#C98C55"/>
+      <path d="M660 184 L660 204 L680 184 Z M822 184 L822 204 L802 184 Z" fill="#A46A39"/>
+      <!-- desk -->
+      <rect x="628" y="330" width="214" height="18" rx="4" fill="#C98C55"/>
+      <rect x="642" y="348" width="14" height="104" fill="#A46A39"/><rect x="814" y="348" width="14" height="104" fill="#A46A39"/>
+      <rect x="700" y="348" width="92" height="40" rx="4" fill="#B97C46"/><circle cx="746" cy="368" r="5" fill="#F4C542"/>
+    </svg>
+    <div id="layer"></div>
+    <div class="night" id="night">🌙<br>Slaap lekker!</div>
+  </div>
+
+  <div class="helper">
+    <div id="misem"></div>
+    <div class="bubble"><span id="say"></span><button class="say" id="sayAgain" aria-label="Lees voor">🔊</button></div>
+  </div>
+  <div class="tray" id="tray" hidden></div>
+  <div class="panel" id="panel" hidden>
+    <p>Kies een kleur voor je muur</p>
+    <div class="swatches" id="walls"></div>
+    <p>En voor je kleed</p>
+    <div class="swatches" id="rugs"></div>
+    <button class="btn" id="newDay">🌙 Nieuwe dag</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const pick = a => a[Math.random() * a.length | 0];
+  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  // ---------- Saved: what is already in the room, and the colours ----------
+  const KEY = 'kamer-v1';
+  let S;
+  try { S = Object.assign({ placed: [], pakket: 0, wall: '#F7D9E3', rug: '#B8A6F0', sound: true, dagen: 0 }, JSON.parse(localStorage.getItem(KEY) || '{}')); }
+  catch (e) { S = { placed: [], pakket: 0, wall: '#F7D9E3', rug: '#B8A6F0', sound: true, dagen: 0 }; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+  // ---------- What goes where ----------
+  // Where the mess has to go.
+  const DEST = {
+    bak:  { x: 772, y: 548, ico: '🗑️', name: 'de prullenbak' },
+    mand: { x: 62,  y: 540, ico: '🧺', name: 'de wasmand' },
+    kist: { x: 470, y: 508, ico: '', name: 'de speelgoedkist' }
+  };
+  const MESS = {
+    bak:  [['de bananenschil', '🍌'], ['het blikje', '🥫'], ['de chipszak', '🍟'], ['het klokhuis', '🍏'], ['de oude krant', '📰'], ['het snoeppapier', '🍬']],
+    mand: [['de sok', '🧦'], ['het shirt', '👕'], ['de broek', '👖'], ['de jurk', '👗'], ['de pet', '🧢'], ['de sjaal', '🧣']],
+    kist: [['de puzzel', '🧩'], ['de auto', '🚗'], ['de blokken', '🧱'], ['de dino', '🦕'], ['de jojo', '🪀'], ['de bal', '🏀']]
+  };
+  // The parcels, one per day. Every new thing has its own place in the room.
+  const PAKKETTEN = [
+    [
+      { id: 'beer', e: '🧸', w: 'de beer', x: 190, y: 312 },
+      { id: 'plant', e: '🪴', w: 'de plant', x: 338, y: 470, big: true },
+      { id: 'schilderij', e: '🖼️', w: 'het schilderij', x: 112, y: 120, big: true },
+      { id: 'boeken', e: '📚', w: 'de boeken', x: 672, y: 146 },
+      { id: 'klok', e: '🕰️', w: 'de klok', x: 740, y: 70 },
+      { id: 'zonnebloem', e: '🌻', w: 'de zonnebloem', x: 440, y: 216 }
+    ],
+    [
+      { id: 'vis', e: '🐠', w: 'de vis', x: 668, y: 304 },
+      { id: 'gitaar', e: '🎸', w: 'de gitaar', x: 172, y: 568, big: true },
+      { id: 'beker', e: '🏆', w: 'de beker', x: 740, y: 146 },
+      { id: 'eenhoorn', e: '🦄', w: 'de eenhoorn', x: 282, y: 318 },
+      { id: 'regenboog', e: '🌈', w: 'de regenboog', x: 258, y: 120, big: true },
+      { id: 'cactus', e: '🌵', w: 'de cactus', x: 560, y: 216 }
+    ],
+    [
+      { id: 'lamp', e: '🌙', w: 'de nachtlamp', x: 808, y: 304 },
+      { id: 'verf', e: '🎨', w: 'de verf', x: 738, y: 304 },
+      { id: 'raket', e: '🚀', w: 'de raket', x: 808, y: 146 },
+      { id: 'hond', e: '🐶', w: 'de knuffelhond', x: 96, y: 300 },
+      { id: 'voetbal', e: '⚽', w: 'de voetbal', x: 612, y: 586 },
+      { id: 'schaatsen', e: '🛼', w: 'de rolschaatsen', x: 318, y: 590 }
+    ]
+  ];
+  const ALL_DECOR = PAKKETTEN.flat();
+  const DOOR = { x: 918, y: 520 };
+
+  // ---------- Sound and speech ----------
+  let actx;
+  function tones(freqs, dur = .11, type = 'sine', vol = .16) {
+    if (!S.sound) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const t0 = actx.currentTime;
+      freqs.forEach((f, i) => {
+        const o = actx.createOscillator(), g = actx.createGain(), t = t0 + i * dur;
+        o.type = type; o.frequency.value = f;
+        g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + dur * 1.8);
+        o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur * 2);
+      });
+    } catch (e) {}
+  }
+  const sfx = {
+    good: () => tones([660, 880], .09), bad: () => tones([311, 233], .14, 'triangle'), tap: () => tones([520], .05),
+    rub: () => tones([900 + Math.random() * 500], .03, 'triangle', .05), bell: () => tones([784, 622], .4, 'sine', .2),
+    pop: () => tones([523, 784], .07), win: () => tones([523, 659, 784, 1047, 784, 1047], .12)
+  };
+  function say(text) {
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'nl-NL'; u.rate = .9;
+      const v = speechSynthesis.getVoices().find(v => (v.lang || '').toLowerCase().startsWith('nl'));
+      if (v) u.voice = v;
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  $('#soundBtn').addEventListener('click', () => { S.sound = !S.sound; save(); $('#soundBtn').textContent = S.sound ? '🔔' : '🔕'; });
+  $('#soundBtn').textContent = S.sound ? '🔔' : '🔕';
+
+  // ---------- Misem helps ----------
+  function misemSVG(cheer) {
+    const arms = cheer
+      ? '<path d="M-6 -22 Q-12 -30 -13 -38 M6 -22 Q12 -30 13 -38" stroke="#B88A55" stroke-width="2.8" fill="none" stroke-linecap="round"/>'
+      : '<path d="M-4 -23 Q-7.5 -18 -4 -15 M4 -23 Q7.5 -18 4 -15" stroke="#B88A55" stroke-width="2.6" fill="none" stroke-linecap="round"/>';
+    return `<svg viewBox="-24 -46 48 50" aria-hidden="true"><ellipse cx="0" cy="0" rx="10" ry="2.8" fill="#000" opacity=".16"/>
+      <path d="M4 -4 Q18 -2 20 -15" stroke="#C99E66" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+      <path d="M19.6 -12 L20.2 -16" stroke="#4A3524" stroke-width="3.6" stroke-linecap="round"/>
+      <ellipse cx="-3.6" cy="-1.6" rx="3.6" ry="2" fill="#B88A55"/><ellipse cx="3.6" cy="-1.6" rx="3.6" ry="2" fill="#B88A55"/>
+      <ellipse cx="0" cy="-15" rx="8" ry="13.5" fill="#D8B07A"/><ellipse cx="0" cy="-13" rx="5" ry="9" fill="#F2DDB6"/>${arms}
+      <circle cx="-6.2" cy="-36" r="2.4" fill="#4A3524"/><circle cx="6.2" cy="-36" r="2.4" fill="#4A3524"/>
+      <ellipse cx="0" cy="-32" rx="7.5" ry="7" fill="#D8B07A"/><ellipse cx="0" cy="-28.4" rx="3.8" ry="3.2" fill="#ECCD9C"/>
+      <ellipse cx="-3.2" cy="-33.4" rx="2.7" ry="2.2" fill="#4A3524"/><ellipse cx="3.2" cy="-33.4" rx="2.7" ry="2.2" fill="#4A3524"/>
+      <circle cx="-2.7" cy="-33.8" r=".95" fill="#fff"/><circle cx="3.7" cy="-33.8" r=".95" fill="#fff"/>
+      <circle cx="0" cy="-27.8" r="1.3" fill="#3A2A1A"/><path d="M-2.6 -26 Q0 -23.4 2.6 -26" stroke="#3A2A1A" stroke-width="1" fill="none" stroke-linecap="round"/></svg>`;
+  }
+  let lastLine = '';
+  function tell(text, opts = {}) {
+    lastLine = text;
+    $('#say').textContent = text;
+    $('#misem').innerHTML = misemSVG(opts.cheer);
+    if (opts.speak !== false) say(text);
+  }
+  $('#sayAgain').addEventListener('click', () => say(lastLine));
+
+  // ---------- Drawing the room ----------
+  const room = $('#room'), layer = $('#layer');
+  const pos = (el, p) => { el.style.left = p.x / 10 + '%'; el.style.top = p.y / 6.25 + '%'; };
+  function applyColors() { room.style.setProperty('--wall', S.wall); room.style.setProperty('--rug', S.rug); }
+
+  let G = null; // this day: { phase, left }
+  function setSteps() {
+    const order = ['clean', 'parcel', 'place', 'done'], i = order.indexOf(G.phase);
+    const hasParcel = G.parcel != null;
+    $('#st1').className = 'step ' + (i === 0 ? 'now' : 'ok');
+    $('#st2').className = 'step ' + (!hasParcel ? '' : i === 1 ? 'now' : i > 1 ? 'ok' : '');
+    $('#st3').className = 'step ' + (!hasParcel ? '' : i === 2 ? 'now' : i > 2 ? 'ok' : '');
+    $('#left').textContent = '✨ ' + G.left;
+    $('#left').hidden = G.phase !== 'clean' && G.phase !== 'place';
+  }
+
+  function drawDecor() {
+    layer.querySelectorAll('.decor').forEach(n => n.remove());
+    ALL_DECOR.filter(d => S.placed.includes(d.id)).forEach(d => addDecor(d, false));
+  }
+  function addDecor(d, popIn) {
+    const n = document.createElement('span');
+    n.className = 'decor' + (d.big ? ' big' : '') + (popIn ? ' pop' : '');
+    n.textContent = d.e; pos(n, d);
+    n.addEventListener('click', () => { if (!drag && !rub) say(d.w); });
+    layer.prepend(n); // behind the mess
+  }
+  function drawDests() {
+    for (const [k, d] of Object.entries(DEST)) {
+      const n = document.createElement('div');
+      n.className = 'dest'; n.dataset.k = k;
+      n.innerHTML = (k === 'kist' ? '<div class="chest"><i>🧸</i></div>' : `<span class="ico">${d.ico}</span>`) + `<span class="lbl">${d.name.replace(/^de /, '')}</span>`;
+      pos(n, d);
+      layer.appendChild(n);
+      d.el = n;
+    }
+  }
+
+  // Mess goes on the floor, the bed and the desk, away from the bins and from the places of new things.
+  const ZONES = [
+    { x0: 120, x1: 840, y0: 462, y1: 605, w: 6 },  // floor
+    { x0: 150, x1: 320, y0: 334, y1: 344, w: 1 },  // bed
+    { x0: 655, x1: 815, y0: 310, y1: 316, w: 1 }   // desk
+  ];
+  function freeSpots(n, used) {
+    const avoid = [...Object.values(DEST), DOOR, ...ALL_DECOR];
+    const zones = ZONES.flatMap(z => Array(z.w).fill(z));
+    const out = [];
+    for (let k = 0; k < n; k++) {
+      let best = null, bestScore = -1;
+      for (let t = 0; t < 150; t++) {
+        const z = pick(zones), p = { x: z.x0 + Math.random() * (z.x1 - z.x0), y: z.y0 + Math.random() * (z.y1 - z.y0) };
+        const score = Math.min(...avoid.map(a => dist(a, p) / (a.ico !== undefined ? 1.6 : 1.1)), ...used.concat(out).map(a => dist(a, p)));
+        if (score > bestScore) { best = p; bestScore = score; }
+        if (score > 75) break;
+      }
+      out.push(best);
+    }
+    return out;
+  }
+  const floorOnly = (n, used) => { const z = ZONES.slice(1); ZONES.length = 1; const r = freeSpots(n, used); ZONES.push(...z); return r; };
+
+  function newDay() {
+    G = { phase: 'clean', left: 0, parcel: S.pakket < PAKKETTEN.length ? S.pakket : null };
+    layer.innerHTML = '';
+    $('#tray').hidden = true; $('#tray').innerHTML = ''; $('#panel').hidden = true;
+    applyColors();
+    drawDecor();
+    drawDests();
+    // 3 of each kind of mess
+    const items = [];
+    for (const k of Object.keys(MESS)) shuffle(MESS[k]).slice(0, 3).forEach(([w, e]) => items.push({ w, e, dest: k }));
+    const spots = freeSpots(items.length, []);
+    shuffle(items).forEach((it, i) => {
+      const n = document.createElement('span');
+      n.className = 'thing'; n.textContent = it.e;
+      n.style.setProperty('--r', (Math.random() * 50 - 25).toFixed(0) + 'deg');
+      pos(n, spots[i]);
+      n.addEventListener('pointerdown', e => startDrag(e, n, { kind: 'mess', ...it }));
+      layer.appendChild(n);
+      G.left++;
+    });
+    // dirt: mud on the floor, a scribble on the wall, a spider web in a corner
+    floorOnly(2, spots).forEach(p => addStain('mud', p, 110 + Math.random() * 50, 50 + Math.random() * 20));
+    addStain('scribble', pick([{ x: 290, y: 200 }, { x: 700, y: 260 }, { x: 180, y: 220 }]));
+    addStain('web', pick([{ x: 38, y: 36 }, { x: 962, y: 36 }]));
+    setSteps();
+    tell(S.dagen === 0 ? 'Oei, wat een rommel! Ruim je kamer op. Sleep alles naar de goede plek.' : pick(['Goedemorgen! Oei, het is weer een rommel.', 'Een nieuwe dag! Wie ruimt er op?', 'Wat een rommel! Kom, we ruimen op.']));
+  }
+
+  function addStain(type, p, w, h) {
+    const n = document.createElement('div');
+    n.className = 'stain ' + type;
+    if (type === 'mud') { n.style.width = w / 10 + '%'; n.style.height = h / 6.25 + '%'; }
+    if (type === 'scribble') n.textContent = pick(['krabbel!', '~~ ✏️ ~~', 'DEFNE ♥', '★ ~~ ★']);
+    if (type === 'web') n.textContent = '🕸️';
+    pos(n, p);
+    const s = { el: n, p, dirt: 1 };
+    n.addEventListener('pointerdown', e => startRub(e, s));
+    layer.appendChild(n);
+    G.left++;
+  }
+
+  // ---------- Rubbing dirt away ----------
+  let rub = null;
+  const sponge = document.createElement('div');
+  sponge.className = 'sponge'; sponge.textContent = '🧽'; sponge.hidden = true;
+  document.body.appendChild(sponge);
+  let rubHinted = false;
+  function startRub(e, s) {
+    if (drag || G.phase !== 'clean') return;
+    e.preventDefault();
+    rub = { s, x: e.clientX, y: e.clientY, id: e.pointerId, sound: 0 };
+    sponge.hidden = false; sponge.style.left = e.clientX + 'px'; sponge.style.top = e.clientY + 'px';
+    if (!rubHinted) { rubHinted = true; tell('Wrijf heen en weer met de spons!'); }
+  }
+  function moveRub(e) {
+    const d = Math.hypot(e.clientX - rub.x, e.clientY - rub.y);
+    rub.x = e.clientX; rub.y = e.clientY;
+    sponge.style.left = e.clientX + 'px'; sponge.style.top = e.clientY + 'px';
+    const s = rub.s;
+    s.dirt -= d / (room.getBoundingClientRect().width * .7);
+    s.el.style.opacity = Math.max(0, s.dirt);
+    rub.sound += d; if (rub.sound > 60) { rub.sound = 0; sfx.rub(); }
+    if (s.dirt <= .08) {
+      s.el.remove(); sparkle(s.p); sfx.good();
+      endRub();
+      done1();
+    }
+  }
+  function endRub() { rub = null; sponge.hidden = true; }
+
+  function sparkle(p) {
+    const n = document.createElement('span');
+    n.className = 'sparkle'; n.textContent = '✨'; pos(n, p);
+    layer.appendChild(n); setTimeout(() => n.remove(), 900);
+  }
+
+  // ---------- Dragging things ----------
+  let drag = null;
+  function startDrag(e, el, info) {
+    if (drag || rub) return;
+    e.preventDefault();
+    const r = room.getBoundingClientRect();
+    const g = document.createElement('div');
+    g.className = 'ghost'; g.textContent = info.e;
+    g.style.fontSize = r.width * (info.big ? .074 : .056) + 'px';
+    document.body.appendChild(g);
+    drag = { el, info, g, id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false };
+    moveGhost(e.clientX, e.clientY);
+  }
+  function moveGhost(x, y) { drag.g.style.left = x + 'px'; drag.g.style.top = y + 'px'; }
+  function toRoom(x, y) {
+    const r = room.getBoundingClientRect();
+    if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null;
+    return { x: (x - r.left) / r.width * 1000, y: (y - r.top) / r.height * 625 };
+  }
+  function toScreen(p) {
+    const r = room.getBoundingClientRect();
+    return { x: r.left + p.x / 1000 * r.width, y: r.top + p.y / 625 * r.height };
+  }
+  const nearDest = p => p && Object.entries(DEST).map(([k, d]) => ({ k, d, a: dist(p, d) })).sort((a, b) => a.a - b.a).find(o => o.a < 110);
+
+  window.addEventListener('pointermove', e => {
+    if (rub && e.pointerId === rub.id) { moveRub(e); return; }
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) { drag.moved = true; drag.el.classList.add('lifted'); }
+    moveGhost(e.clientX, e.clientY);
+    if (drag.info.kind === 'mess') {
+      const n = nearDest(toRoom(e.clientX, e.clientY));
+      Object.entries(DEST).forEach(([k, d]) => d.el.classList.toggle('hover', !!n && n.k === k));
+    }
+  });
+  window.addEventListener('pointerup', e => {
+    if (rub && e.pointerId === rub.id) { endRub(); return; }
+    if (!drag || e.pointerId !== drag.id) return;
+    drop(e.clientX, e.clientY);
+  });
+  window.addEventListener('pointercancel', e => {
+    if (rub && e.pointerId === rub.id) endRub();
+    if (drag && e.pointerId === drag.id) goBack();
+  });
+
+  function goBack() {
+    const { el, g } = drag;
+    const r = el.getBoundingClientRect();
+    g.classList.add('back');
+    g.style.left = r.left + r.width / 2 + 'px'; g.style.top = r.top + r.height / 2 + 'px';
+    setTimeout(() => { g.remove(); el.classList.remove('lifted'); }, 300);
+    Object.values(DEST).forEach(d => d.el.classList.remove('hover'));
+    drag = null;
+  }
+  function flyInto(p, then) {
+    const { el, g } = drag, s = toScreen(p);
+    el.remove();
+    g.classList.add('fly'); g.style.left = s.x + 'px'; g.style.top = s.y + 'px';
+    setTimeout(() => { g.remove(); then && then(); }, 360);
+    drag = null;
+  }
+
+  function drop(x, y) {
+    const { info } = drag, p = toRoom(x, y);
+    Object.values(DEST).forEach(d => d.el.classList.remove('hover'));
+    if (!drag.moved) { // a tap: tell what it is
+      goBack();
+      if (info.kind === 'mess') tell(`${cap(info.w)}. Die moet in ${DEST[info.dest].name}.`);
+      else say(info.w);
+      return;
+    }
+    if (info.kind === 'mess') {
+      const n = nearDest(p);
+      if (n && n.k === info.dest) {
+        const d = DEST[n.k];
+        flyInto(d, () => { d.el.classList.remove('gulp'); void d.el.offsetWidth; d.el.classList.add('gulp'); });
+        sfx.good();
+        done1();
+      } else {
+        if (n) { sfx.bad(); tell(`${cap(info.w)} hoort in ${DEST[info.dest].name}.`); }
+        goBack();
+      }
+      return;
+    }
+    // a new thing from the parcel
+    const d = info.decor;
+    if (p && dist(p, d) < 85) {
+      flyInto(d);
+      layer.querySelector(`.shadow[data-id="${d.id}"]`)?.remove();
+      addDecor(d, true);
+      S.placed.push(d.id); save();
+      sfx.pop(); say(d.w);
+      G.left--; setSteps();
+      if (G.left === 0) setTimeout(finish, 700);
+    } else {
+      const other = p && PAKKETTEN[G.parcel].find(o => o !== d && !S.placed.includes(o.id) && dist(p, o) < 85);
+      if (other) { sfx.bad(); tell(`Daar past ${other.w}. Zoek de schaduw van ${d.w}.`); }
+      goBack();
+    }
+  }
+
+  // ---------- Cleaning done → the parcel ----------
+  function done1() {
+    G.left--; setSteps();
+    if (G.left > 0) {
+      if (G.left === 3) tell('Bijna klaar! Nog drie.', { cheer: true });
+      return;
+    }
+    tell('Alles is schoon! Wat netjes!', { cheer: true });
+    sfx.win();
+    if (G.parcel == null) { setTimeout(finish, 1200); return; }
+    setTimeout(() => {
+      G.phase = 'parcel'; setSteps();
+      sfx.bell();
+      const b = document.createElement('button');
+      b.className = 'parcel'; b.textContent = '📦'; b.setAttribute('aria-label', 'Pakket');
+      pos(b, DOOR);
+      let taps = 0;
+      b.addEventListener('click', () => {
+        taps++;
+        if (taps < 3) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); sfx.tap(); tell(taps === 1 ? 'Nog een keer tikken!' : 'Nog één keer!', { speak: false }); return; }
+        b.disabled = true; b.classList.add('open'); sfx.win();
+        setTimeout(() => { b.remove(); unpack(); }, 500);
+      });
+      layer.appendChild(b);
+      setTimeout(() => tell('Ding dong! Er is een pakket voor jou. Tik erop om het open te maken!'), 600);
+    }, 1400);
+  }
+
+  function unpack() {
+    G.phase = 'place';
+    const items = PAKKETTEN[G.parcel].filter(d => !S.placed.includes(d.id));
+    G.left = items.length;
+    setSteps();
+    items.forEach(d => {
+      const s = document.createElement('span');
+      s.className = 'shadow' + (d.big ? ' big' : ''); s.dataset.id = d.id; s.textContent = d.e;
+      pos(s, d); layer.appendChild(s);
+    });
+    const tray = $('#tray');
+    tray.innerHTML = '';
+    shuffle(items).forEach((d, i) => {
+      const b = document.createElement('div');
+      b.className = 'tray-item'; b.style.animationDelay = i * .08 + 's';
+      b.innerHTML = `<span class="e">${d.e}</span><span class="w">${d.w}</span>`;
+      b.addEventListener('pointerdown', e => startDrag(e, b, { kind: 'decor', e: d.e, w: d.w, big: d.big, decor: d }));
+      tray.appendChild(b);
+    });
+    tray.hidden = false;
+    tell('Wat zit erin? Zet alles op de goede plek. Kijk naar de schaduwen!', { cheer: true });
+  }
+
+  // ---------- The room is ready ----------
+  function finish() {
+    G.phase = 'done';
+    if (G.parcel != null) S.pakket = G.parcel + 1;
+    S.dagen++; save();
+    setSteps();
+    $('#tray').hidden = true;
+    sfx.win(); confetti();
+    layer.querySelectorAll('.decor').forEach((n, i) => { setTimeout(() => { n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop'); }, i * 90); });
+    const all = S.pakket >= PAKKETTEN.length && G.parcel != null;
+    tell(all ? 'Wauw! Je kamer is helemaal af. Wat een mooie kamer!' : G.parcel == null ? 'Wat een mooie, schone kamer!' : 'Wat een mooie kamer! Morgen komt er weer een pakket.', { cheer: true });
+    $('#panel').hidden = false;
+  }
+  function confetti() {
+    const bits = ['🎉', '⭐', '✨', '🎈', '💖', '🌟'];
+    for (let i = 0; i < 26; i++) {
+      const s = document.createElement('span');
+      s.className = 'confetti'; s.textContent = pick(bits);
+      s.style.left = Math.random() * 100 + 'vw';
+      s.style.animationDuration = (1.8 + Math.random() * 1.6) + 's';
+      s.style.animationDelay = Math.random() * .6 + 's';
+      document.body.appendChild(s); setTimeout(() => s.remove(), 4200);
+    }
+  }
+
+  const WALLS = ['#F7D9E3', '#D7ECFF', '#DDF3D6', '#FFF0C2', '#E8DDFB', '#FFDCC7'];
+  const RUGS = ['#B8A6F0', '#FF8FB1', '#7CC6E8', '#8FD694', '#FFC857', '#F2F2F2'];
+  function swatches(box, list, key) {
+    box.innerHTML = list.map(c => `<button class="swatch ${S[key] === c ? 'on' : ''}" style="background:${c}" data-c="${c}" aria-label="Kleur"></button>`).join('');
+    box.querySelectorAll('.swatch').forEach(b => b.addEventListener('click', () => {
+      S[key] = b.dataset.c; save(); applyColors(); sfx.tap();
+      box.querySelectorAll('.swatch').forEach(x => x.classList.toggle('on', x === b));
+    }));
+  }
+  swatches($('#walls'), WALLS, 'wall');
+  swatches($('#rugs'), RUGS, 'rug');
+
+  $('#newDay').addEventListener('click', () => {
+    $('#panel').hidden = true;
+    $('#night').classList.add('on');
+    tell('Slaap lekker, Defne!', { speak: true });
+    setTimeout(() => { newDay(); $('#night').classList.remove('on'); }, 1800);
+  });
+
+  newDay();
+})();
+</script>
+</body>
+</html>
