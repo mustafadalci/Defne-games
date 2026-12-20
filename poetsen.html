@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Grote schoonmaak</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="theme-color" content="#2F54B5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Defne">
+<script src="pwa.js" defer></script>
+<style>
+/* Grote schoonmaak: a very dirty rug, cleaned with four tools in turn:
+   scrape the mud off, spray foam over it, rinse it with water, blow it dry.
+   The play area is drawn on stacked canvases in a fixed 1200 × 800 space. */
+:root {
+  --paper: #F3F7FB; --ink: #23303D; --muted: #5E6B78; --card: #FFFFFF; --line: #D9E3EC; --soft: #EAF1F7;
+  --accent: #2F7FD8; --accent-dark: #1F5CA3; --good: #2E9E5B;
+  --display: "Fredoka", "Comic Sans MS", system-ui, sans-serif; --body: "Nunito", system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { min-height: 100%; }
+body {
+  margin: 0; font-family: var(--body); color: var(--ink); background: var(--paper);
+  padding: 10px max(12px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+.app { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+
+.top { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 20px; padding: 8px 12px; box-shadow: 0 3px 0 var(--line); }
+.home { text-decoration: none; color: inherit; font-size: 1.4rem; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 999px; background: var(--soft); flex: none; }
+.brand { font-family: var(--display); font-weight: 600; font-size: 1.4rem; color: var(--accent-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tools { display: flex; gap: 8px; margin: 0 auto; align-items: flex-end; }
+.tool { width: 58px; display: flex; flex-direction: column; align-items: center; gap: 4px; opacity: .55; }
+.tool .ico { width: 52px; height: 52px; border-radius: 14px; background: var(--soft); display: grid; place-items: center; font-size: 1.8rem; position: relative; border: 3px solid transparent; }
+.tool .ico svg { width: 34px; height: 34px; }
+.tool.now { opacity: 1; }
+.tool.now .ico { border-color: var(--good); background: #fff; transform: scale(1.12); }
+.tool.ok { opacity: 1; }
+.tool.ok .ico::after { content: "✓"; position: absolute; right: -6px; top: -6px; width: 22px; height: 22px; border-radius: 50%; background: var(--good); color: #fff; font-size: .8rem; font-weight: 800; display: grid; place-items: center; }
+.tool .bar { width: 100%; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; visibility: hidden; }
+.tool.now .bar { visibility: visible; }
+.tool .bar i { display: block; height: 100%; width: 0; background: var(--good); border-radius: inherit; transition: width .15s; }
+.pill { font-family: var(--display); font-weight: 600; font-size: 1.1rem; background: var(--soft); border-radius: 999px; padding: 6px 12px; white-space: nowrap; }
+.icon-btn { border: 0; background: var(--soft); border-radius: 999px; width: 44px; height: 44px; font-size: 1.25rem; flex: none; }
+@media (max-width: 640px) { .brand { display: none; } .tool { width: 46px; } .tool .ico { width: 42px; height: 42px; font-size: 1.4rem; } .tool .ico svg { width: 28px; height: 28px; } }
+
+.stage {
+  position: relative; width: min(100%, calc((100dvh - 190px) * 1.5)); min-width: min(100%, 320px); margin: 0 auto;
+  aspect-ratio: 3 / 2; border-radius: 20px; overflow: hidden; touch-action: none; cursor: none;
+  box-shadow: 0 6px 0 var(--line), 0 14px 28px rgba(20,40,60,.12); background: #E9EEF2;
+}
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+#wet { opacity: .3; }
+.cursor { position: absolute; pointer-events: none; z-index: 5; transition: opacity .2s; }
+.cursor.scraper { transform: translate(-50%, -6%); width: 12.5%; }
+.cursor.emoji { font-size: 7.5cqw; line-height: 1; transform: translate(-18%, -12%); filter: drop-shadow(0 4px 3px rgba(0,0,0,.25)); }
+.cursor.dryer { transform: translate(-8%, -40%); width: 12%; }
+.stage { container-type: inline-size; }
+.hint-hand { position: absolute; font-size: 6cqw; pointer-events: none; z-index: 6; animation: swipe 1.6s ease-in-out infinite; }
+@keyframes swipe { 0%, 100% { transform: translate(-60%, 0); } 50% { transform: translate(60%, 0); } }
+.shine { position: absolute; inset: 0; pointer-events: none; z-index: 4; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.75) 45%, transparent 60%); background-size: 250% 100%; animation: shine 1.2s ease-in-out 2; }
+@keyframes shine { from { background-position: 120% 0; } to { background-position: -40% 0; } }
+
+.helper { display: flex; align-items: center; gap: 10px; }
+.helper svg { width: 56px; flex: none; }
+.bubble { position: relative; flex: 1; background: var(--card); border: 3px solid var(--line); border-radius: 18px; padding: 10px 14px; font-family: var(--display); font-weight: 600; font-size: 1.25rem; min-height: 50px; display: flex; align-items: center; gap: 10px; }
+.bubble::before { content: ""; position: absolute; left: -12px; top: 50%; margin-top: -9px; border: 9px solid transparent; border-right-color: var(--line); border-left: 0; }
+.btn { border: 0; border-radius: 16px; padding: 10px 20px; font-family: var(--display); font-weight: 600; font-size: 1.2rem; background: var(--good); color: #fff; box-shadow: 0 5px 0 #1F7A42; margin-left: auto; white-space: nowrap; }
+.btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #1F7A42; }
+.confetti { position: fixed; top: -40px; font-size: 1.8rem; pointer-events: none; z-index: 30; animation: fall linear forwards; }
+@keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <a class="home" href="index.html" aria-label="Naar alle spelletjes">🏠</a>
+    <div class="brand">Grote schoonmaak</div>
+    <div class="tools" id="tools"></div>
+    <span class="pill" id="count" title="Schone kleden">🧼 0</span>
+    <button class="icon-btn" id="soundBtn" aria-label="Geluid aan of uit">🔔</button>
+  </header>
+  <div class="stage" id="stage">
+    <canvas id="base"></canvas>
+    <canvas id="grime"></canvas>
+    <canvas id="mud"></canvas>
+    <canvas id="wet"></canvas>
+    <canvas id="foam"></canvas>
+    <canvas id="fx"></canvas>
+    <div class="cursor" id="cursor"></div>
+  </div>
+  <div class="helper">
+    <div id="misem"></div>
+    <div class="bubble"><span id="say"></span><button class="btn" id="next" hidden>Volgend kleed ➜</button></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const pick = a => a[Math.random() * a.length | 0];
+
+  // ---------- Saved ----------
+  const KEY = 'poetsen-v1';
+  let S;
+  try { S = Object.assign({ level: 0, clean: 0, sound: true }, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = { level: 0, clean: 0, sound: true }; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+  // ---------- Space ----------
+  const W = 1200, H = 800, RES = 1.5;
+  const RUG = { x: 200, y: 175, w: 800, h: 540 };
+  const stage = $('#stage');
+  const layers = {};
+  ['base', 'grime', 'mud', 'wet', 'foam', 'fx'].forEach(id => {
+    const c = $('#' + id); c.width = W * RES; c.height = H * RES;
+    const ctx = c.getContext('2d'); ctx.scale(RES, RES);
+    layers[id] = ctx;
+  });
+
+  // ---------- The rugs ----------
+  const RUGS = [
+    { name: 'het ruitenkleed', pattern: 'diamonds', c: ['#E8B83A', '#B5852A', '#F5D778'], dirt: ['#6B4426', '#7A5030', '#5A381E'], what: 'modder' },
+    { name: 'het regenboogkleed', pattern: 'stripes', c: ['#FF6B6B', '#FFA94D', '#FFD43B', '#69DB7C', '#4DABF7', '#B197FC'], dirt: ['#4A2A16', '#5C3420', '#3B2010'], what: 'chocolade' },
+    { name: 'het bloemenkleed', pattern: 'flowers', c: ['#F7A8C8', '#FFFFFF', '#FFD43B', '#E86A9E'], dirt: ['#5E8A2A', '#4C7A1E', '#7AA33A'], what: 'groene slijm' },
+    { name: 'het hartjeskleed', pattern: 'hearts', c: ['#FFE3EC', '#E64980', '#FF8FB1'], dirt: ['#6B4426', '#5A381E', '#80593A'], what: 'modder' },
+    { name: 'het rondjeskleed', pattern: 'circles', c: ['#1C7ED6', '#74C0FC', '#FFFFFF', '#FCC419'], dirt: ['#E8590C', '#F03E3E', '#7048E8', '#2B8A3E'], what: 'verf' },
+    { name: 'het blokjeskleed', pattern: 'checker', c: ['#2F9E44', '#B2F2BB', '#FFFFFF'], dirt: ['#3B2010', '#4A2A16', '#2E1A0C'], what: 'chocolade' }
+  ];
+
+  function roomBackground(ctx) {
+    ctx.fillStyle = '#F7F9FB'; ctx.fillRect(0, 0, W, 110);
+    ctx.strokeStyle = '#E3E9EE'; ctx.lineWidth = 2;
+    for (let x = 0; x < W; x += 120) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 110); ctx.stroke(); }
+    ctx.fillStyle = '#C9D3DC'; ctx.fillRect(0, 104, W, 16);
+    for (let x = 4; x < W; x += 10) { ctx.fillStyle = '#8D99A6'; ctx.fillRect(x, 108, 5, 9); }
+    ctx.fillStyle = '#EEF2F5'; ctx.fillRect(0, 120, W, H - 120);
+    ctx.strokeStyle = '#DCE3E9'; ctx.lineWidth = 3;
+    for (let x = 0; x <= W; x += 150) { ctx.beginPath(); ctx.moveTo(x, 120); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 120; y <= H; y += 150) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  }
+  function heart(ctx, x, y, s) {
+    ctx.beginPath(); ctx.moveTo(x, y + s * .35);
+    ctx.bezierCurveTo(x - s, y - s * .4, x - s * .45, y - s, x, y - s * .45);
+    ctx.bezierCurveTo(x + s * .45, y - s, x + s, y - s * .4, x, y + s * .35); ctx.fill();
+  }
+  function drawRug(ctx, rug) {
+    const { x, y, w, h } = RUG, c = rug.c;
+    // fringe on the short sides
+    ctx.strokeStyle = '#F1E6CF'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    for (let yy = y + 10; yy < y + h - 6; yy += 12) {
+      ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x - 26, yy + rnd(-3, 3)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + w, yy); ctx.lineTo(x + w + 26, yy + rnd(-3, 3)); ctx.stroke();
+    }
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.clip();
+    ctx.fillStyle = c[0]; ctx.fillRect(x, y, w, h);
+    const ix = x + 34, iy = y + 34, iw = w - 68, ih = h - 68;
+    if (rug.pattern === 'diamonds') {
+      for (let gy = 0; gy < 4; gy++) for (let gx = 0; gx < 6; gx++) {
+        const cx = ix + iw * (gx + .5) / 6, cy = iy + ih * (gy + .5) / 4, r = 52;
+        ctx.strokeStyle = c[1]; ctx.lineWidth = 16;
+        ctx.beginPath(); ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r, cy); ctx.closePath(); ctx.stroke();
+        ctx.fillStyle = c[2]; ctx.fillRect(cx - 9, cy - 9, 18, 18);
+      }
+    } else if (rug.pattern === 'stripes') {
+      const n = 12;
+      for (let i = 0; i < n; i++) { ctx.fillStyle = c[i % c.length]; ctx.fillRect(x + w * i / n, y, w / n + 1, h); }
+    } else if (rug.pattern === 'flowers') {
+      for (let gy = 0; gy < 4; gy++) for (let gx = 0; gx < 6; gx++) {
+        const cx = ix + iw * (gx + .5) / 6 + (gy % 2 ? 30 : -30), cy = iy + ih * (gy + .5) / 4;
+        ctx.fillStyle = c[1];
+        for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * 20, cy + Math.sin(a) * 20, 15, 0, 7); ctx.fill(); }
+        ctx.fillStyle = c[2]; ctx.beginPath(); ctx.arc(cx, cy, 12, 0, 7); ctx.fill();
+      }
+    } else if (rug.pattern === 'hearts') {
+      for (let gy = 0; gy < 4; gy++) for (let gx = 0; gx < 6; gx++) {
+        ctx.fillStyle = (gx + gy) % 2 ? c[1] : c[2];
+        heart(ctx, ix + iw * (gx + .5) / 6, iy + ih * (gy + .5) / 4 + 10, 40);
+      }
+    } else if (rug.pattern === 'circles') {
+      for (let gy = 0; gy < 3; gy++) for (let gx = 0; gx < 5; gx++) {
+        const cx = ix + iw * (gx + .5) / 5, cy = iy + ih * (gy + .5) / 3;
+        [[60, c[1]], [42, c[2]], [24, c[3]]].forEach(([r, col]) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill(); });
+      }
+    } else if (rug.pattern === 'checker') {
+      const n = 10, m = 7;
+      for (let gy = 0; gy < m; gy++) for (let gx = 0; gx < n; gx++) if ((gx + gy) % 2) { ctx.fillStyle = c[1]; ctx.fillRect(ix + iw * gx / n, iy + ih * gy / m, iw / n + 1, ih / m + 1); }
+    }
+    // border
+    ctx.strokeStyle = c.length > 3 && rug.pattern === 'stripes' ? '#FFFFFF' : c[1]; ctx.lineWidth = 14;
+    ctx.strokeRect(x + 16, y + 16, w - 32, h - 32);
+    // a little woven texture
+    ctx.globalAlpha = .07; ctx.fillStyle = '#000';
+    for (let yy = y; yy < y + h; yy += 6) ctx.fillRect(x, yy, w, 2);
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  // Dirt: a thick layer of mud (or chocolate, slime, paint) and a thin dusty layer under it.
+  function drawMud(ctx, rug) {
+    const { x, y, w, h } = RUG;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = rug.dirt[0]; ctx.globalAlpha = .88;
+    ctx.beginPath(); ctx.roundRect(x - 4, y - 4, w + 8, h + 8, 14); ctx.fill();
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 260; i++) {
+      const bx = rnd(x - 30, x + w + 30), by = rnd(y - 20, y + h + 20), r = rnd(14, 60);
+      if ((bx < x || bx > x + w || by < y || by > y + h) && Math.random() < .5) continue;
+      const g = ctx.createRadialGradient(bx, by, 0, bx, by, r);
+      const col = pick(rug.dirt);
+      g.addColorStop(0, col); g.addColorStop(.7, col + 'CC'); g.addColorStop(1, col + '00');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, r, 0, 7); ctx.fill();
+    }
+    for (let i = 0; i < 900; i++) {
+      ctx.fillStyle = Math.random() < .5 ? 'rgba(0,0,0,.25)' : 'rgba(255,255,255,.12)';
+      ctx.beginPath(); ctx.arc(rnd(x, x + w), rnd(y, y + h), rnd(1, 4), 0, 7); ctx.fill();
+    }
+  }
+  function drawGrime(ctx) {
+    const { x, y, w, h } = RUG;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(120, 95, 40, .42)'; ctx.fillRect(x, y, w, h);
+    for (let i = 0; i < 120; i++) {
+      const bx = rnd(x, x + w), by = rnd(y, y + h), r = rnd(10, 40);
+      ctx.fillStyle = `rgba(90, 65, 25, ${rnd(.12, .3).toFixed(2)})`;
+      ctx.beginPath(); ctx.ellipse(bx, by, r, r * rnd(.5, 1), rnd(0, 3), 0, 7); ctx.fill();
+    }
+  }
+  // Foam texture: lots of white bubbles.
+  const foamTex = document.createElement('canvas');
+  foamTex.width = foamTex.height = 160;
+  {
+    const f = foamTex.getContext('2d');
+    f.fillStyle = '#F4F8FC'; f.fillRect(0, 0, 160, 160);
+    for (let i = 0; i < 170; i++) {
+      const bx = rnd(0, 160), by = rnd(0, 160), r = rnd(3, 13);
+      for (const [dx, dy] of [[0, 0], [160, 0], [-160, 0], [0, 160], [0, -160]]) {
+        f.fillStyle = '#FFFFFF'; f.beginPath(); f.arc(bx + dx, by + dy, r, 0, 7); f.fill();
+        f.strokeStyle = 'rgba(150, 180, 210, .55)'; f.lineWidth = 1.2; f.stroke();
+        f.fillStyle = 'rgba(255,255,255,.95)'; f.beginPath(); f.arc(bx + dx - r * .35, by + dy - r * .35, r * .25, 0, 7); f.fill();
+      }
+    }
+  }
+  const foamPattern = layers.foam.createPattern(foamTex, 'repeat');
+
+  // ---------- Progress: a grid of cells over the rug ----------
+  const CELL = 20, GX = RUG.w / CELL, GY = RUG.h / CELL;
+  let grid = new Uint8Array(GX * GY), done = 0;
+  function resetGrid() { grid = new Uint8Array(GX * GY); done = 0; }
+  // Marks the cells whose centre is inside the tool's shape.
+  function markRect(cx, cy, hw, hh) { markBy(cx - hw, cy - hh, cx + hw, cy + hh, (px, py) => Math.abs(px - cx) <= hw && Math.abs(py - cy) <= hh); }
+  function markCircle(cx, cy, r) { markBy(cx - r, cy - r, cx + r, cy + r, (px, py) => (px - cx) ** 2 + (py - cy) ** 2 <= r * r); }
+  function markBy(x0, y0, x1, y1, inside) {
+    const gx0 = Math.max(0, Math.floor((x0 - RUG.x) / CELL)), gx1 = Math.min(GX - 1, Math.floor((x1 - RUG.x) / CELL));
+    const gy0 = Math.max(0, Math.floor((y0 - RUG.y) / CELL)), gy1 = Math.min(GY - 1, Math.floor((y1 - RUG.y) / CELL));
+    for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
+      const i = gy * GX + gx;
+      if (grid[i]) continue;
+      if (inside(RUG.x + (gx + .5) * CELL, RUG.y + (gy + .5) * CELL)) { grid[i] = 1; done++; }
+    }
+  }
+  const progress = () => done / grid.length;
+
+  // ---------- The tools ----------
+  const SCRAPER_SVG = `<svg viewBox="0 0 150 230" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="150" height="12" rx="5" fill="#3B4650"/><rect x="5" y="9" width="140" height="18" rx="7" fill="#F4F7FA" stroke="#C5D0DA" stroke-width="2"/><rect x="65" y="24" width="20" height="150" rx="9" fill="#F4F7FA" stroke="#C5D0DA" stroke-width="2"/><rect x="61" y="150" width="28" height="74" rx="13" fill="#E9EEF3" stroke="#C5D0DA" stroke-width="2"/><circle cx="75" cy="208" r="6" fill="#9AA8B5"/></svg>`;
+  const DRYER_SVG = `<svg viewBox="0 0 150 150" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="34" width="42" height="34" rx="6" fill="#E64980"/><circle cx="82" cy="52" r="40" fill="#FF8FB1"/><circle cx="82" cy="52" r="20" fill="#FFE3EC"/><rect x="84" y="82" width="24" height="62" rx="11" fill="#E64980" transform="rotate(-14 96 112)"/><rect x="2" y="38" width="10" height="26" rx="3" fill="#C2255C"/></svg>`;
+  const TOOLS = [
+    { id: 'schraper', name: 'Schraper', ico: SCRAPER_SVG, say: 'Schraap de vieze laag van het kleed!', hw: 72, hh: 9 },
+    { id: 'schuim', name: 'Schuim', ico: '🧴', say: 'Spuit schuim op het hele kleed!', r: 46 },
+    { id: 'water', name: 'Water', ico: '🚿', say: 'Spoel het schuim weg met water!', r: 46 },
+    { id: 'fohn', name: 'Föhn', ico: DRYER_SVG, say: 'Föhn het kleed droog!', r: 60 }
+  ];
+  let level, tool, busy = false;
+
+  function drawToolbar() {
+    $('#tools').innerHTML = TOOLS.map((t, i) => `<div class="tool ${i === tool ? 'now' : i < tool ? 'ok' : ''}"><div class="ico">${t.ico}</div><div class="bar"><i id="bar${i}"></i></div></div>`).join('');
+  }
+  function setCursor() {
+    const t = TOOLS[tool], c = $('#cursor');
+    c.className = 'cursor ' + (t.id === 'schraper' ? 'scraper' : t.id === 'fohn' ? 'dryer' : 'emoji');
+    c.innerHTML = t.ico;
+  }
+
+  // ---------- Sound ----------
+  let actx, noise, noiseGain, noiseFilter;
+  function audio() {
+    if (!S.sound) return null;
+    try {
+      if (!actx) {
+        actx = new (window.AudioContext || window.webkitAudioContext)();
+        const buf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        noise = actx.createBufferSource(); noise.buffer = buf; noise.loop = true;
+        noiseFilter = actx.createBiquadFilter(); noiseGain = actx.createGain(); noiseGain.gain.value = 0;
+        noise.connect(noiseFilter).connect(noiseGain).connect(actx.destination); noise.start();
+      }
+      if (actx.state === 'suspended') actx.resume();
+      return actx;
+    } catch (e) { return null; }
+  }
+  const SOUND = { schraper: ['bandpass', 700, .1], schuim: ['highpass', 2500, .07], water: ['lowpass', 1400, .16], fohn: ['bandpass', 350, .16] };
+  function hiss(on) {
+    const a = audio(); if (!a) return;
+    const [type, f, g] = SOUND[TOOLS[tool].id];
+    noiseFilter.type = type; noiseFilter.frequency.value = f;
+    noiseGain.gain.setTargetAtTime(on ? g : 0, a.currentTime, .05);
+  }
+  function tones(freqs, dur = .11) {
+    const a = audio(); if (!a) return;
+    const t0 = a.currentTime;
+    freqs.forEach((f, i) => {
+      const o = a.createOscillator(), g = a.createGain(), t = t0 + i * dur;
+      o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.16, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + dur * 1.8);
+      o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur * 2);
+    });
+  }
+  function say(text) {
+    try {
+      const u = new SpeechSynthesisUtterance(text); u.lang = 'nl-NL'; u.rate = .92;
+      const v = speechSynthesis.getVoices().find(v => (v.lang || '').toLowerCase().startsWith('nl')); if (v) u.voice = v;
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  $('#soundBtn').addEventListener('click', () => { S.sound = !S.sound; save(); $('#soundBtn').textContent = S.sound ? '🔔' : '🔕'; if (!S.sound) hiss(false); });
+  $('#soundBtn').textContent = S.sound ? '🔔' : '🔕';
+
+  // ---------- Misem ----------
+  function misemSVG(cheer) {
+    const arms = cheer
+      ? '<path d="M-6 -22 Q-12 -30 -13 -38 M6 -22 Q12 -30 13 -38" stroke="#B88A55" stroke-width="2.8" fill="none" stroke-linecap="round"/>'
+      : '<path d="M-4 -23 Q-7.5 -18 -4 -15 M4 -23 Q7.5 -18 4 -15" stroke="#B88A55" stroke-width="2.6" fill="none" stroke-linecap="round"/>';
+    return `<svg viewBox="-24 -46 48 50" aria-hidden="true"><ellipse cx="0" cy="0" rx="10" ry="2.8" fill="#000" opacity=".16"/>
+      <path d="M4 -4 Q18 -2 20 -15" stroke="#C99E66" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+      <path d="M19.6 -12 L20.2 -16" stroke="#4A3524" stroke-width="3.6" stroke-linecap="round"/>
+      <ellipse cx="-3.6" cy="-1.6" rx="3.6" ry="2" fill="#B88A55"/><ellipse cx="3.6" cy="-1.6" rx="3.6" ry="2" fill="#B88A55"/>
+      <ellipse cx="0" cy="-15" rx="8" ry="13.5" fill="#D8B07A"/><ellipse cx="0" cy="-13" rx="5" ry="9" fill="#F2DDB6"/>${arms}
+      <circle cx="-6.2" cy="-36" r="2.4" fill="#4A3524"/><circle cx="6.2" cy="-36" r="2.4" fill="#4A3524"/>
+      <ellipse cx="0" cy="-32" rx="7.5" ry="7" fill="#D8B07A"/><ellipse cx="0" cy="-28.4" rx="3.8" ry="3.2" fill="#ECCD9C"/>
+      <ellipse cx="-3.2" cy="-33.4" rx="2.7" ry="2.2" fill="#4A3524"/><ellipse cx="3.2" cy="-33.4" rx="2.7" ry="2.2" fill="#4A3524"/>
+      <circle cx="-2.7" cy="-33.8" r=".95" fill="#fff"/><circle cx="3.7" cy="-33.8" r=".95" fill="#fff"/>
+      <circle cx="0" cy="-27.8" r="1.3" fill="#3A2A1A"/><path d="M-2.6 -26 Q0 -23.4 2.6 -26" stroke="#3A2A1A" stroke-width="1" fill="none" stroke-linecap="round"/></svg>`;
+  }
+  function tell(text, cheer, speak = true) { $('#say').textContent = text; $('#misem').innerHTML = misemSVG(cheer); if (speak) say(text); }
+
+  // ---------- Particles ----------
+  const parts = [];
+  function puff(type, x, y, rug) {
+    if (type === 'schraper') for (let i = 0; i < 2; i++) parts.push({ x: x + rnd(-70, 70), y, vx: rnd(-2, 2), vy: rnd(-3, -1), g: .25, life: 1, s: rnd(3, 7), col: pick(rug.dirt) });
+    if (type === 'schuim') for (let i = 0; i < 3; i++) parts.push({ x: x + rnd(-30, 30), y: y + rnd(-30, 30), vx: rnd(-1, 1), vy: rnd(-1.5, -.3), g: 0, life: 1, s: rnd(4, 10), col: '#FFFFFF', ring: true });
+    if (type === 'water') for (let i = 0; i < 4; i++) parts.push({ x: x + rnd(-14, 14) + 40, y: y - 70, vx: rnd(-1.6, -.4), vy: rnd(5, 8), g: .1, life: .6, s: rnd(2, 4), col: '#4DABF7', until: y + rnd(-20, 20) });
+    if (type === 'fohn') for (let i = 0; i < 2; i++) parts.push({ x: x + rnd(-40, 40), y: y + rnd(-40, 40), vx: rnd(-3, 3), vy: rnd(-3, 3), g: 0, life: .8, s: rnd(8, 18), col: 'rgba(255,255,255,.8)', line: true });
+  }
+  function tick() {
+    const ctx = layers.fx;
+    ctx.clearRect(0, 0, W, H);
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.x += p.vx; p.y += p.vy; p.vy += p.g; p.life -= .03;
+      if (p.until && p.y > p.until) { p.life = 0; }
+      if (p.life <= 0) { parts.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.max(0, p.life);
+      if (p.ring) { ctx.strokeStyle = 'rgba(150,180,210,.8)'; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, 7); ctx.fill(); ctx.stroke(); }
+      else if (p.line) { ctx.strokeStyle = p.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + p.vx * 6, p.y + p.vy * 6); ctx.stroke(); }
+      else { ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, 7); ctx.fill(); }
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  // ---------- Using a tool ----------
+  function apply(x, y) {
+    const t = TOOLS[tool], rug = RUGS[level % RUGS.length];
+    if (t.id === 'schraper') {
+      const m = layers.mud; m.save(); m.globalCompositeOperation = 'destination-out'; m.fillRect(x - t.hw, y - t.hh, t.hw * 2, t.hh * 2 + 6); m.restore();
+      markRect(x, y, t.hw, t.hh + 3);
+    } else if (t.id === 'schuim') {
+      const f = layers.foam; f.fillStyle = foamPattern;
+      f.beginPath(); f.arc(x, y, t.r, 0, 7); f.fill();
+      for (let k = 0; k < 2; k++) { f.beginPath(); f.arc(x + rnd(-t.r, t.r), y + rnd(-t.r, t.r), rnd(10, 24), 0, 7); f.fill(); }
+      markCircle(x, y, t.r);
+    } else if (t.id === 'water') {
+      for (const id of ['foam', 'grime']) { const c = layers[id]; c.save(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.arc(x, y, t.r, 0, 7); c.fill(); c.restore(); }
+      const w = layers.wet; w.fillStyle = '#1E3F66'; w.beginPath(); w.arc(x, y, t.r + 4, 0, 7); w.fill();
+      markCircle(x, y, t.r);
+    } else if (t.id === 'fohn') {
+      const w = layers.wet; w.save(); w.globalCompositeOperation = 'destination-out'; w.beginPath(); w.arc(x, y, t.r, 0, 7); w.fill(); w.restore();
+      markCircle(x, y, t.r);
+    }
+    puff(t.id, x, y, rug);
+  }
+
+  let down = null, last = null, lastSound = 0;
+  function toStage(e) {
+    const r = stage.getBoundingClientRect();
+    const lift = e.pointerType === 'touch' ? r.height * .09 : 0; // the tool sits a little above the finger, so you can see it
+    return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top - lift) / r.height * H };
+  }
+  function moveCursor(p) { const c = $('#cursor'); c.style.left = p.x / W * 100 + '%'; c.style.top = p.y / H * 100 + '%'; c.style.opacity = 1; }
+  stage.addEventListener('pointerdown', e => {
+    if (busy) return;
+    e.preventDefault();
+    stage.setPointerCapture(e.pointerId);
+    const p = toStage(e);
+    down = e.pointerId; last = p; moveCursor(p);
+    document.querySelector('.hint-hand')?.remove();
+    hiss(true); apply(p.x, p.y); update();
+  });
+  stage.addEventListener('pointermove', e => {
+    const p = toStage(e);
+    moveCursor(p);
+    if (down !== e.pointerId || busy) return;
+    const d = Math.hypot(p.x - last.x, p.y - last.y), steps = Math.max(1, Math.ceil(d / 8));
+    for (let i = 1; i <= steps; i++) apply(last.x + (p.x - last.x) * i / steps, last.y + (p.y - last.y) * i / steps);
+    last = p;
+    update();
+  });
+  const up = e => { if (down === e.pointerId) { down = null; hiss(false); } };
+  stage.addEventListener('pointerup', up);
+  stage.addEventListener('pointercancel', up);
+  stage.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') $('#cursor').style.opacity = 0; });
+
+  const CHEERS = ['Goed zo!', 'Super!', 'Mooi!', 'Kijk eens hoe schoon!'];
+  function update() {
+    const pr = progress();
+    const bar = $('#bar' + tool); if (bar) bar.style.width = Math.min(100, pr / .95 * 100) + '%';
+    if (pr >= .95 && !busy) finishTool();
+  }
+
+  // When a tool is (almost) done, the rest of its layer is finished off for you.
+  function finishTool() {
+    busy = true; down = null; hiss(false);
+    const t = TOOLS[tool], { x, y, w, h } = RUG;
+    if (t.id === 'schraper') layers.mud.clearRect(0, 0, W, H);
+    if (t.id === 'schuim') { const f = layers.foam; f.fillStyle = foamPattern; f.beginPath(); f.roundRect(x - 6, y - 6, w + 12, h + 12, 16); f.fill(); }
+    if (t.id === 'water') { layers.foam.clearRect(0, 0, W, H); layers.grime.clearRect(0, 0, W, H); const c = layers.wet; c.fillStyle = '#1E3F66'; c.fillRect(x, y, w, h); }
+    if (t.id === 'fohn') layers.wet.clearRect(0, 0, W, H);
+    tones([660, 880], .09);
+    tool++;
+    if (tool >= TOOLS.length) { drawToolbar(); setTimeout(levelDone, 300); return; }
+    drawToolbar(); setCursor(); resetGrid();
+    tell(pick(CHEERS) + ' ' + TOOLS[tool].say, true);
+    setTimeout(() => { busy = false; }, 500);
+  }
+
+  function levelDone() {
+    const rug = RUGS[level % RUGS.length];
+    S.clean++; S.level = level + 1; save();
+    $('#count').textContent = '🧼 ' + S.clean;
+    const sh = document.createElement('div'); sh.className = 'shine'; stage.appendChild(sh); setTimeout(() => sh.remove(), 2600);
+    for (let i = 0; i < 40; i++) parts.push({ x: rnd(RUG.x, RUG.x + RUG.w), y: rnd(RUG.y, RUG.y + RUG.h), vx: 0, vy: rnd(-1.5, -.5), g: 0, life: 1.4, s: rnd(3, 7), col: '#FFF59D' });
+    tones([523, 659, 784, 1047, 784, 1047], .12);
+    confetti();
+    tell(`Wauw, ${rug.name} is weer helemaal schoon!`, true);
+    $('#cursor').style.opacity = 0;
+    $('#next').hidden = false;
+  }
+  function confetti() {
+    const bits = ['🎉', '⭐', '✨', '🫧', '💖', '🌟'];
+    for (let i = 0; i < 26; i++) {
+      const s = document.createElement('span');
+      s.className = 'confetti'; s.textContent = pick(bits);
+      s.style.left = Math.random() * 100 + 'vw'; s.style.animationDuration = (1.8 + Math.random() * 1.6) + 's'; s.style.animationDelay = Math.random() * .6 + 's';
+      document.body.appendChild(s); setTimeout(() => s.remove(), 4200);
+    }
+  }
+
+  function startLevel() {
+    level = S.level; tool = 0; busy = false;
+    const rug = RUGS[level % RUGS.length];
+    const b = layers.base; b.clearRect(0, 0, W, H); roomBackground(b); drawRug(b, rug);
+    drawGrime(layers.grime); drawMud(layers.mud, rug);
+    layers.wet.clearRect(0, 0, W, H); layers.foam.clearRect(0, 0, W, H);
+    resetGrid(); drawToolbar(); setCursor();
+    $('#next').hidden = true;
+    $('#count').textContent = '🧼 ' + S.clean;
+    const c = $('#cursor'); c.style.left = '50%'; c.style.top = '58%'; c.style.opacity = 1;
+    const hand = document.createElement('div'); hand.className = 'hint-hand'; hand.textContent = '👆';
+    hand.style.left = '46%'; hand.style.top = '70%'; stage.appendChild(hand);
+    tell(`Oei! Er zit ${rug.what} op ${rug.name}. ${TOOLS[0].say}`, false, S.clean === 0);
+  }
+  $('#next').addEventListener('click', startLevel);
+  startLevel();
+})();
+</script>
+</body>
+</html>
