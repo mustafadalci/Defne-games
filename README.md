@@ -1,9 +1,9 @@
 # Spelletjes van Defne
 
-Spelletjes in eenvoudig Nederlands (groep 3/4): **Pizzeria Defne**, **Klas van Defne**, **Voetbalkaarten**, **Lezen met Misem** (de woorden uit je eigen leesboek leren), **De kamer van Defne** (opruimen en je kamer inrichten, bedacht door Defne), **Grote schoonmaak** (het hele huis schoonmaken: kleed, bank, bord, pan, spiegel, wc, raam, voetbal en voetbalschoen) en **Defne ve Nisan'ın Şehri** (een stad om in rond te lopen met Misem de stokstaart).
+Spelletjes in eenvoudig Nederlands (groep 3/4): **Pizzeria Defne**, **Klas van Defne**, **Voetbalkaarten**, **Lezen met Misem** (de woorden uit je eigen leesboek leren), **De kamer van Defne** (opruimen en je kamer inrichten, bedacht door Defne), **Grote schoonmaak** (het hele huis schoonmaken: kleed, bank, bord, pan, spiegel, wc, raam, voetbal en voetbalschoen), **Mijn blokpoppetje** (een eigen 3D-poppetje aankleden en op de foto zetten) en **Defne ve Nisan'ın Şehri** (een stad om in rond te lopen met Misem de stokstaart).
 
 - `index.html` – startpagina met alle spellen
-- `pizza.html`, `klas.html`, `voetbal.html`, `lezen.html`, `kamer.html`, `poetsen.html`, `stad.html`, `stad3d.html` – de spellen
+- `pizza.html`, `klas.html`, `voetbal.html`, `lezen.html`, `kamer.html`, `poetsen.html`, `pop.html`, `stad.html`, `stad3d.html` – de spellen
 - `boeken.js` – de boeken en woorden voor Lezen met Misem
 - `stad-kern.js`, `stad.css` – wat de 2D- en 3D-stad delen (kamers, kleding, Misem, lopen)
 - `vendor/three.module.min.js` – Three.js r160 (MIT, zie `vendor/three-LICENSE`) voor de 3D-stad
