@@ -1,6 +1,6 @@
 # Spelletjes van Defne
 
-Spelletjes in eenvoudig Nederlands (groep 3/4): **Pizzeria Defne**, **Klas van Defne**, **Voetbalkaarten**, **Lezen met Misem** (de woorden uit je eigen leesboek leren), **De kamer van Defne** (opruimen en je kamer inrichten, bedacht door Defne), **Grote schoonmaak** (vieze kleden schoonmaken) en **Defne ve Nisan'ın Şehri** (een stad om in rond te lopen met Misem de stokstaart).
+Spelletjes in eenvoudig Nederlands (groep 3/4): **Pizzeria Defne**, **Klas van Defne**, **Voetbalkaarten**, **Lezen met Misem** (de woorden uit je eigen leesboek leren), **De kamer van Defne** (opruimen en je kamer inrichten, bedacht door Defne), **Grote schoonmaak** (het hele huis schoonmaken: kleed, bank, bord, pan, spiegel, wc, raam, voetbal en voetbalschoen) en **Defne ve Nisan'ın Şehri** (een stad om in rond te lopen met Misem de stokstaart).
 
 - `index.html` – startpagina met alle spellen
 - `pizza.html`, `klas.html`, `voetbal.html`, `lezen.html`, `kamer.html`, `poetsen.html`, `stad.html`, `stad3d.html` – de spellen

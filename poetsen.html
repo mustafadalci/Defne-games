@@ -15,9 +15,8 @@
 <meta name="apple-mobile-web-app-title" content="Defne">
 <script src="pwa.js" defer></script>
 <style>
-/* Grote schoonmaak: a very dirty rug, cleaned with four tools in turn:
-   scrape the mud off, spray foam over it, rinse it with water, blow it dry.
-   The play area is drawn on stacked canvases in a fixed 1200 × 800 space. */
+/* Grote schoonmaak: clean things all over the house. Pick a room and a thing, then use its tools in turn
+   (scrape or brush or vacuum, foam or spray, rinse, dry). The play area is stacked canvases in a fixed 1200 × 800 space. */
 :root {
   --paper: #F3F7FB; --ink: #23303D; --muted: #5E6B78; --card: #FFFFFF; --line: #D9E3EC; --soft: #EAF1F7;
   --accent: #2F7FD8; --accent-dark: #1F5CA3; --good: #2E9E5B;
@@ -34,10 +33,11 @@ body {
 }
 button { font: inherit; color: inherit; cursor: pointer; }
 .app { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+.app > .app { width: 100%; }
 
 .top { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 20px; padding: 8px 12px; box-shadow: 0 3px 0 var(--line); }
-.home { text-decoration: none; color: inherit; font-size: 1.4rem; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 999px; background: var(--soft); flex: none; }
-.brand { font-family: var(--display); font-weight: 600; font-size: 1.4rem; color: var(--accent-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.home { text-decoration: none; color: inherit; font-size: 1.4rem; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 999px; background: var(--soft); flex: none; border: 0; }
+.brand { font-family: var(--display); font-weight: 600; font-size: 1.4rem; color: var(--accent-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
 .tools { display: flex; gap: 8px; margin: 0 auto; align-items: flex-end; }
 .tool { width: 58px; display: flex; flex-direction: column; align-items: center; gap: 4px; opacity: .55; }
 .tool .ico { width: 52px; height: 52px; border-radius: 14px; background: var(--soft); display: grid; place-items: center; font-size: 1.8rem; position: relative; border: 3px solid transparent; }
@@ -51,11 +51,25 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tool .bar i { display: block; height: 100%; width: 0; background: var(--good); border-radius: inherit; transition: width .15s; }
 .pill { font-family: var(--display); font-weight: 600; font-size: 1.1rem; background: var(--soft); border-radius: 999px; padding: 6px 12px; white-space: nowrap; }
 .icon-btn { border: 0; background: var(--soft); border-radius: 999px; width: 44px; height: 44px; font-size: 1.25rem; flex: none; }
-@media (max-width: 640px) { .brand { display: none; } .tool { width: 46px; } .tool .ico { width: 42px; height: 42px; font-size: 1.4rem; } .tool .ico svg { width: 28px; height: 28px; } }
+#playing .brand { flex: 0 1 auto; }
+@media (max-width: 640px) { #playing .brand { display: none; } .tool { width: 46px; } .tool .ico { width: 42px; height: 42px; font-size: 1.4rem; } .tool .ico svg { width: 28px; height: 28px; } }
 
+/* ---------- The house ---------- */
+h2 { font-family: var(--display); font-weight: 600; font-size: clamp(1.5rem, 5vw, 2rem); margin: 4px 0 0; }
+.rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.room { background: var(--card); border-radius: 22px; padding: 14px; box-shadow: 0 4px 0 var(--line); display: flex; flex-direction: column; gap: 10px; border-top: 10px solid var(--rc); }
+.room h3 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 1.35rem; display: flex; gap: 8px; align-items: center; }
+.objs { display: flex; gap: 10px; flex-wrap: wrap; }
+.obj { flex: 1; min-width: 92px; border: 3px solid var(--line); background: #fff; border-radius: 18px; padding: 10px 6px 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; box-shadow: 0 4px 0 var(--line); position: relative; }
+.obj:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--line); }
+.obj .e { font-size: 2.6rem; line-height: 1.1; }
+.obj .n { font-family: var(--display); font-weight: 600; font-size: 1.05rem; }
+.obj .ok { position: absolute; top: -8px; right: -8px; background: var(--good); color: #fff; border-radius: 999px; font-size: .8rem; font-weight: 800; padding: 2px 7px; }
+
+/* ---------- Playing ---------- */
 .stage {
   position: relative; width: min(100%, calc((100dvh - 190px) * 1.5)); min-width: min(100%, 320px); margin: 0 auto;
-  aspect-ratio: 3 / 2; border-radius: 20px; overflow: hidden; touch-action: none; cursor: none;
+  aspect-ratio: 3 / 2; border-radius: 20px; overflow: hidden; touch-action: none; cursor: none; container-type: inline-size;
   box-shadow: 0 6px 0 var(--line), 0 14px 28px rgba(20,40,60,.12); background: #E9EEF2;
 }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
@@ -63,8 +77,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .cursor { position: absolute; pointer-events: none; z-index: 5; transition: opacity .2s; }
 .cursor.scraper { transform: translate(-50%, -6%); width: 12.5%; }
 .cursor.emoji { font-size: 7.5cqw; line-height: 1; transform: translate(-18%, -12%); filter: drop-shadow(0 4px 3px rgba(0,0,0,.25)); }
+.cursor.svgtool { transform: translate(-22%, -14%); width: 10%; filter: drop-shadow(0 4px 3px rgba(0,0,0,.25)); }
 .cursor.dryer { transform: translate(-8%, -40%); width: 12%; }
-.stage { container-type: inline-size; }
+.cursor svg { display: block; width: 100%; height: auto; }
 .hint-hand { position: absolute; font-size: 6cqw; pointer-events: none; z-index: 6; animation: swipe 1.6s ease-in-out infinite; }
 @keyframes swipe { 0%, 100% { transform: translate(-60%, 0); } 50% { transform: translate(60%, 0); } }
 .shine { position: absolute; inset: 0; pointer-events: none; z-index: 4; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.75) 45%, transparent 60%); background-size: 250% 100%; animation: shine 1.2s ease-in-out 2; }
@@ -72,36 +87,57 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .helper { display: flex; align-items: center; gap: 10px; }
 .helper svg { width: 56px; flex: none; }
-.bubble { position: relative; flex: 1; background: var(--card); border: 3px solid var(--line); border-radius: 18px; padding: 10px 14px; font-family: var(--display); font-weight: 600; font-size: 1.25rem; min-height: 50px; display: flex; align-items: center; gap: 10px; }
+.bubble { position: relative; flex: 1; background: var(--card); border: 3px solid var(--line); border-radius: 18px; padding: 10px 14px; font-family: var(--display); font-weight: 600; font-size: 1.25rem; min-height: 50px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .bubble::before { content: ""; position: absolute; left: -12px; top: 50%; margin-top: -9px; border: 9px solid transparent; border-right-color: var(--line); border-left: 0; }
-.btn { border: 0; border-radius: 16px; padding: 10px 20px; font-family: var(--display); font-weight: 600; font-size: 1.2rem; background: var(--good); color: #fff; box-shadow: 0 5px 0 #1F7A42; margin-left: auto; white-space: nowrap; }
+.bubble #say { flex: 1; min-width: 180px; }
+.btn { border: 0; border-radius: 16px; padding: 10px 18px; font-family: var(--display); font-weight: 600; font-size: 1.15rem; background: var(--good); color: #fff; box-shadow: 0 5px 0 #1F7A42; white-space: nowrap; }
+.btn.blue { background: var(--accent); box-shadow: 0 5px 0 var(--accent-dark); }
 .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #1F7A42; }
 .confetti { position: fixed; top: -40px; font-size: 1.8rem; pointer-events: none; z-index: 30; animation: fall linear forwards; }
 @keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
+.tip { margin: 0; font-weight: 700; color: var(--muted); font-size: .95rem; }
 </style>
 </head>
 <body>
 <div class="app">
-  <header class="top">
-    <a class="home" href="index.html" aria-label="Naar alle spelletjes">🏠</a>
-    <div class="brand">Grote schoonmaak</div>
-    <div class="tools" id="tools"></div>
-    <span class="pill" id="count" title="Schone kleden">🧼 0</span>
-    <button class="icon-btn" id="soundBtn" aria-label="Geluid aan of uit">🔔</button>
-  </header>
-  <div class="stage" id="stage">
-    <canvas id="base"></canvas>
-    <canvas id="grime"></canvas>
-    <canvas id="mud"></canvas>
-    <canvas id="wet"></canvas>
-    <canvas id="foam"></canvas>
-    <canvas id="fx"></canvas>
-    <div class="cursor" id="cursor"></div>
-  </div>
-  <div class="helper">
-    <div id="misem"></div>
-    <div class="bubble"><span id="say"></span><button class="btn" id="next" hidden>Volgend kleed ➜</button></div>
-  </div>
+  <!-- The house: pick what to clean -->
+  <section id="house" class="app">
+    <header class="top">
+      <a class="home" href="index.html" aria-label="Naar alle spelletjes">🏠</a>
+      <div class="brand">Grote schoonmaak</div>
+      <span class="pill" id="count" title="Schoongemaakt">🧼 0</span>
+      <button class="icon-btn soundBtn" aria-label="Geluid aan of uit">🔔</button>
+    </header>
+    <h2>Wat ga je schoonmaken?</h2>
+    <div class="rooms" id="rooms"></div>
+    <p class="tip">Hoor je niks op de iPad? Zet dan het geluid harder en kijk of de iPad niet op stil staat.</p>
+  </section>
+
+  <!-- Cleaning one thing -->
+  <section id="playing" class="app" hidden>
+    <header class="top">
+      <button class="home" id="toHouse" aria-label="Terug naar het huis">🏡</button>
+      <div class="brand" id="objName"></div>
+      <div class="tools" id="tools"></div>
+      <button class="icon-btn soundBtn" aria-label="Geluid aan of uit">🔔</button>
+    </header>
+    <div class="stage" id="stage">
+      <canvas id="base"></canvas>
+      <canvas id="grime"></canvas>
+      <canvas id="mud"></canvas>
+      <canvas id="wet"></canvas>
+      <canvas id="foam"></canvas>
+      <canvas id="fx"></canvas>
+      <div class="cursor" id="cursor"></div>
+    </div>
+    <div class="helper">
+      <div id="misem"></div>
+      <div class="bubble"><span id="say"></span>
+        <button class="btn blue" id="again" hidden>Nog een keer</button>
+        <button class="btn" id="back" hidden>🏡 Iets anders</button>
+      </div>
+    </div>
+  </section>
 </div>
 
 <script>
@@ -113,50 +149,98 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
   // ---------- Saved ----------
   const KEY = 'poetsen-v1';
+  const fresh = () => ({ clean: 0, sound: true, done: {}, kleed: 0 });
   let S;
-  try { S = Object.assign({ level: 0, clean: 0, sound: true }, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = { level: 0, clean: 0, sound: true }; }
+  try { S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = fresh(); }
+  if (S.level != null && S.kleed === 0) S.kleed = S.level; // from the first version (rugs only)
+  S.done = S.done || {};
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
-  // ---------- Space ----------
+  // ---------- Canvases ----------
   const W = 1200, H = 800, RES = 1.5;
-  const RUG = { x: 200, y: 175, w: 800, h: 540 };
   const stage = $('#stage');
-  const layers = {};
+  const L = {};
   ['base', 'grime', 'mud', 'wet', 'foam', 'fx'].forEach(id => {
     const c = $('#' + id); c.width = W * RES; c.height = H * RES;
-    const ctx = c.getContext('2d'); ctx.scale(RES, RES);
-    layers[id] = ctx;
+    const ctx = c.getContext('2d'); ctx.scale(RES, RES); L[id] = ctx;
   });
+  const probe = document.createElement('canvas').getContext('2d'); // for "is this point on the thing?"
 
-  // ---------- The rugs ----------
-  const RUGS = [
-    { name: 'het ruitenkleed', pattern: 'diamonds', c: ['#E8B83A', '#B5852A', '#F5D778'], dirt: ['#6B4426', '#7A5030', '#5A381E'], what: 'modder' },
-    { name: 'het regenboogkleed', pattern: 'stripes', c: ['#FF6B6B', '#FFA94D', '#FFD43B', '#69DB7C', '#4DABF7', '#B197FC'], dirt: ['#4A2A16', '#5C3420', '#3B2010'], what: 'chocolade' },
-    { name: 'het bloemenkleed', pattern: 'flowers', c: ['#F7A8C8', '#FFFFFF', '#FFD43B', '#E86A9E'], dirt: ['#5E8A2A', '#4C7A1E', '#7AA33A'], what: 'groene slijm' },
-    { name: 'het hartjeskleed', pattern: 'hearts', c: ['#FFE3EC', '#E64980', '#FF8FB1'], dirt: ['#6B4426', '#5A381E', '#80593A'], what: 'modder' },
-    { name: 'het rondjeskleed', pattern: 'circles', c: ['#1C7ED6', '#74C0FC', '#FFFFFF', '#FCC419'], dirt: ['#E8590C', '#F03E3E', '#7048E8', '#2B8A3E'], what: 'verf' },
-    { name: 'het blokjeskleed', pattern: 'checker', c: ['#2F9E44', '#B2F2BB', '#FFFFFF'], dirt: ['#3B2010', '#4A2A16', '#2E1A0C'], what: 'chocolade' }
-  ];
-
-  function roomBackground(ctx) {
-    ctx.fillStyle = '#F7F9FB'; ctx.fillRect(0, 0, W, 110);
-    ctx.strokeStyle = '#E3E9EE'; ctx.lineWidth = 2;
-    for (let x = 0; x < W; x += 120) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 110); ctx.stroke(); }
-    ctx.fillStyle = '#C9D3DC'; ctx.fillRect(0, 104, W, 16);
-    for (let x = 4; x < W; x += 10) { ctx.fillStyle = '#8D99A6'; ctx.fillRect(x, 108, 5, 9); }
-    ctx.fillStyle = '#EEF2F5'; ctx.fillRect(0, 120, W, H - 120);
-    ctx.strokeStyle = '#DCE3E9'; ctx.lineWidth = 3;
-    for (let x = 0; x <= W; x += 150) { ctx.beginPath(); ctx.moveTo(x, 120); ctx.lineTo(x, H); ctx.stroke(); }
-    for (let y = 120; y <= H; y += 150) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  // ---------- Small drawing helpers ----------
+  function rr(ctx, x, y, w, h, r, fill, stroke, lw) {
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 3; ctx.stroke(); }
+  }
+  function circle(ctx, x, y, r, fill, stroke, lw) {
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 3; ctx.stroke(); }
   }
   function heart(ctx, x, y, s) {
     ctx.beginPath(); ctx.moveTo(x, y + s * .35);
     ctx.bezierCurveTo(x - s, y - s * .4, x - s * .45, y - s, x, y - s * .45);
     ctx.bezierCurveTo(x + s * .45, y - s, x + s, y - s * .4, x, y + s * .35); ctx.fill();
   }
+  function shadow(ctx, x, y, rx, ry) { ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill(); }
+
+  // ---------- Backgrounds ----------
+  const BG = {
+    floor(ctx) {
+      ctx.fillStyle = '#F7F9FB'; ctx.fillRect(0, 0, W, 110);
+      ctx.fillStyle = '#C9D3DC'; ctx.fillRect(0, 104, W, 16);
+      for (let x = 4; x < W; x += 10) { ctx.fillStyle = '#8D99A6'; ctx.fillRect(x, 108, 5, 9); }
+      ctx.fillStyle = '#EEF2F5'; ctx.fillRect(0, 120, W, H - 120);
+      ctx.strokeStyle = '#DCE3E9'; ctx.lineWidth = 3;
+      for (let x = 0; x <= W; x += 150) { ctx.beginPath(); ctx.moveTo(x, 120); ctx.lineTo(x, H); ctx.stroke(); }
+      for (let y = 120; y <= H; y += 150) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    },
+    living(ctx) {
+      ctx.fillStyle = '#FBE9D7'; ctx.fillRect(0, 0, W, 560);
+      ctx.fillStyle = 'rgba(255,255,255,.4)'; for (let x = 0; x < W; x += 60) ctx.fillRect(x, 0, 24, 560);
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 548, W, 16);
+      ctx.fillStyle = '#D9A66B'; ctx.fillRect(0, 564, W, H - 564);
+      ctx.strokeStyle = '#C08A52'; ctx.lineWidth = 3; for (let y = 610; y < H; y += 50) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    },
+    tiles(ctx) {
+      ctx.fillStyle = '#DDF0F7'; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = '#C3E0EC'; ctx.lineWidth = 4;
+      for (let x = 0; x <= W; x += 100) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      for (let y = 0; y <= H; y += 100) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    },
+    table(ctx) {
+      ctx.fillStyle = '#C98C55'; ctx.fillRect(0, 0, W, H);
+      for (let y = 0; y < H; y += 100) {
+        ctx.fillStyle = y / 100 % 2 ? '#C28450' : '#CD925C'; ctx.fillRect(0, y, W, 100);
+        ctx.fillStyle = 'rgba(0,0,0,.08)'; ctx.fillRect(0, y, W, 4);
+        ctx.strokeStyle = 'rgba(120,70,30,.15)'; ctx.lineWidth = 2;
+        for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(0, y + 25 + k * 25); ctx.bezierCurveTo(300, y + 15 + k * 25, 700, y + 40 + k * 25, W, y + 25 + k * 25); ctx.stroke(); }
+      }
+    },
+    wall(ctx) {
+      ctx.fillStyle = '#F7D9E3'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(255,255,255,.5)';
+      for (let y = 20; y < H; y += 40) for (let x = (y / 40 % 2) * 20 + 10; x < W; x += 40) { ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 7); ctx.fill(); }
+    },
+    grass(ctx) {
+      for (let x = 0; x < W; x += 100) { ctx.fillStyle = x / 100 % 2 ? '#6CC04A' : '#5EB33E'; ctx.fillRect(x, 0, 100, H); }
+      ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.arc(600, 400, 330, 0, 7); ctx.stroke();
+    }
+  };
+
+  // ---------- The rugs (the living-room rug changes every time) ----------
+  const RUG = { x: 200, y: 175, w: 800, h: 540 };
+  const RUGS = [
+    { pattern: 'diamonds', c: ['#E8B83A', '#B5852A', '#F5D778'] },
+    { pattern: 'stripes', c: ['#FF6B6B', '#FFA94D', '#FFD43B', '#69DB7C', '#4DABF7', '#B197FC'] },
+    { pattern: 'flowers', c: ['#F7A8C8', '#FFFFFF', '#FFD43B', '#E86A9E'] },
+    { pattern: 'hearts', c: ['#FFE3EC', '#E64980', '#FF8FB1'] },
+    { pattern: 'circles', c: ['#1C7ED6', '#74C0FC', '#FFFFFF', '#FCC419'] },
+    { pattern: 'checker', c: ['#2F9E44', '#B2F2BB', '#FFFFFF'] }
+  ];
   function drawRug(ctx, rug) {
     const { x, y, w, h } = RUG, c = rug.c;
-    // fringe on the short sides
     ctx.strokeStyle = '#F1E6CF'; ctx.lineWidth = 4; ctx.lineCap = 'round';
     for (let yy = y + 10; yy < y + h - 6; yy += 12) {
       ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x - 26, yy + rnd(-3, 3)); ctx.stroke();
@@ -174,166 +258,360 @@ button { font: inherit; color: inherit; cursor: pointer; }
         ctx.fillStyle = c[2]; ctx.fillRect(cx - 9, cy - 9, 18, 18);
       }
     } else if (rug.pattern === 'stripes') {
-      const n = 12;
-      for (let i = 0; i < n; i++) { ctx.fillStyle = c[i % c.length]; ctx.fillRect(x + w * i / n, y, w / n + 1, h); }
+      for (let i = 0; i < 12; i++) { ctx.fillStyle = c[i % c.length]; ctx.fillRect(x + w * i / 12, y, w / 12 + 1, h); }
     } else if (rug.pattern === 'flowers') {
       for (let gy = 0; gy < 4; gy++) for (let gx = 0; gx < 6; gx++) {
         const cx = ix + iw * (gx + .5) / 6 + (gy % 2 ? 30 : -30), cy = iy + ih * (gy + .5) / 4;
         ctx.fillStyle = c[1];
         for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * 20, cy + Math.sin(a) * 20, 15, 0, 7); ctx.fill(); }
-        ctx.fillStyle = c[2]; ctx.beginPath(); ctx.arc(cx, cy, 12, 0, 7); ctx.fill();
+        circle(ctx, cx, cy, 12, c[2]);
       }
     } else if (rug.pattern === 'hearts') {
-      for (let gy = 0; gy < 4; gy++) for (let gx = 0; gx < 6; gx++) {
-        ctx.fillStyle = (gx + gy) % 2 ? c[1] : c[2];
-        heart(ctx, ix + iw * (gx + .5) / 6, iy + ih * (gy + .5) / 4 + 10, 40);
-      }
+      for (let gy = 0; gy < 4; gy++) for (let gx = 0; gx < 6; gx++) { ctx.fillStyle = (gx + gy) % 2 ? c[1] : c[2]; heart(ctx, ix + iw * (gx + .5) / 6, iy + ih * (gy + .5) / 4 + 10, 40); }
     } else if (rug.pattern === 'circles') {
       for (let gy = 0; gy < 3; gy++) for (let gx = 0; gx < 5; gx++) {
         const cx = ix + iw * (gx + .5) / 5, cy = iy + ih * (gy + .5) / 3;
-        [[60, c[1]], [42, c[2]], [24, c[3]]].forEach(([r, col]) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill(); });
+        [[60, c[1]], [42, c[2]], [24, c[3]]].forEach(([r, col]) => circle(ctx, cx, cy, r, col));
       }
     } else if (rug.pattern === 'checker') {
-      const n = 10, m = 7;
-      for (let gy = 0; gy < m; gy++) for (let gx = 0; gx < n; gx++) if ((gx + gy) % 2) { ctx.fillStyle = c[1]; ctx.fillRect(ix + iw * gx / n, iy + ih * gy / m, iw / n + 1, ih / m + 1); }
+      for (let gy = 0; gy < 7; gy++) for (let gx = 0; gx < 10; gx++) if ((gx + gy) % 2) { ctx.fillStyle = c[1]; ctx.fillRect(ix + iw * gx / 10, iy + ih * gy / 7, iw / 10 + 1, ih / 7 + 1); }
     }
-    // border
-    ctx.strokeStyle = c.length > 3 && rug.pattern === 'stripes' ? '#FFFFFF' : c[1]; ctx.lineWidth = 14;
+    ctx.strokeStyle = rug.pattern === 'stripes' ? '#FFFFFF' : c[1]; ctx.lineWidth = 14;
     ctx.strokeRect(x + 16, y + 16, w - 32, h - 32);
-    // a little woven texture
     ctx.globalAlpha = .07; ctx.fillStyle = '#000';
     for (let yy = y; yy < y + h; yy += 6) ctx.fillRect(x, yy, w, 2);
     ctx.globalAlpha = 1;
     ctx.restore();
   }
 
-  // Dirt: a thick layer of mud (or chocolate, slime, paint) and a thin dusty layer under it.
-  function drawMud(ctx, rug) {
-    const { x, y, w, h } = RUG;
+  // ---------- Things to clean ----------
+  // tools: in order. mud: the thick dirt the first tool removes (or null). grime: the thin dirt the rinse removes.
+  const P = {
+    rect(x, y, w, h, r) { const p = new Path2D(); p.roundRect(x, y, w, h, r || 0); return p; },
+    circle(x, y, r) { const p = new Path2D(); p.arc(x, y, r, 0, Math.PI * 2); return p; }
+  };
+  const THINGS = {
+    kleed: {
+      name: 'het kleed', ico: '🧶', bg: 'floor', tools: ['schraper', 'schuim', 'water', 'fohn'],
+      mud: { type: 'blobs', c: ['#6B4426', '#7A5030', '#5A381E'] }, grime: 'dust', what: 'modder',
+      box: RUG, path: () => P.rect(RUG.x, RUG.y, RUG.w, RUG.h, 10),
+      draw(ctx) { drawRug(ctx, RUGS[S.kleed % RUGS.length]); }
+    },
+    bank: {
+      name: 'de bank', ico: '🛋️', bg: 'living', tools: ['stofzuiger', 'schuim', 'spons', 'fohn'],
+      mud: { type: 'crumbs', c: ['#E0A94B', '#C98A2E', '#F2C86B', '#8A5A2B'] }, grime: 'juice', what: 'kruimels en sapvlekken',
+      box: { x: 180, y: 220, w: 840, h: 440 },
+      path() { const p = new Path2D(); p.roundRect(250, 230, 700, 250, 40); p.roundRect(180, 350, 140, 300, 40); p.roundRect(880, 350, 140, 300, 40); p.roundRect(300, 450, 600, 200, 26); return p; },
+      draw(ctx) {
+        shadow(ctx, 600, 700, 470, 30);
+        ctx.fillStyle = '#6E4630'; ctx.fillRect(250, 640, 26, 56); ctx.fillRect(924, 640, 26, 56);
+        rr(ctx, 250, 230, 700, 250, 40, '#2EA8A0');
+        [285, 500, 715].forEach(x => rr(ctx, x, 255, 200, 200, 30, '#43BDB4'));
+        rr(ctx, 300, 450, 600, 200, 26, '#2EA8A0');
+        [315, 510, 705].forEach(x => rr(ctx, x, 462, 180, 120, 22, '#5CCBC2'));
+        rr(ctx, 180, 350, 140, 300, 40, '#1E8C85'); rr(ctx, 880, 350, 140, 300, 40, '#1E8C85');
+        rr(ctx, 560, 300, 90, 90, 20, '#FFD43B'); ctx.fillStyle = '#F59F00'; heart(ctx, 605, 352, 26);
+      }
+    },
+    bord: {
+      name: 'het bord', ico: '🍽️', bg: 'table', tools: ['schraper', 'schuim', 'kraan', 'doek'],
+      mud: { type: 'sauce', c: ['#D9480F', '#E8590C', '#C92A2A'] }, grime: 'grease', what: 'spaghettisaus',
+      box: { x: 300, y: 100, w: 600, h: 600 }, path: () => P.circle(600, 400, 300),
+      draw(ctx) {
+        shadow(ctx, 610, 420, 310, 300);
+        circle(ctx, 600, 400, 300, '#FFFFFF', '#E3E9EE', 4);
+        circle(ctx, 600, 400, 214, '#F6F9FB', '#E3E9EE', 4);
+        circle(ctx, 600, 400, 262, null, '#4DABF7', 10);
+        for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; circle(ctx, 600 + Math.cos(a) * 240, 400 + Math.sin(a) * 240, 7, '#1C7ED6'); }
+      }
+    },
+    pan: {
+      name: 'de pan', ico: '🍳', bg: 'table', tools: ['borstel', 'schuim', 'kraan', 'doek'],
+      mud: { type: 'blobs', c: ['#1F1A17', '#3B2A1E', '#2B2520'] }, grime: 'grease', what: 'aangebrand eten',
+      box: { x: 300, y: 150, w: 520, h: 520 }, path: () => P.circle(560, 410, 255),
+      draw(ctx) {
+        shadow(ctx, 580, 430, 290, 270);
+        rr(ctx, 790, 382, 360, 56, 26, '#2B2B2B'); circle(ctx, 1110, 410, 12, '#555');
+        circle(ctx, 560, 410, 268, '#9AA5B1');
+        circle(ctx, 560, 410, 246, '#4A5058');
+        const g = L.base.createRadialGradient(500, 350, 20, 560, 410, 246); g.addColorStop(0, '#6A727C'); g.addColorStop(1, '#3E444B');
+        circle(ctx, 560, 410, 240, g);
+      }
+    },
+    spiegel: {
+      name: 'de spiegel', ico: '🪞', bg: 'tiles', tools: ['spray', 'trekker', 'doek'],
+      mud: null, grime: 'paste', what: 'tandpasta',
+      box: { x: 350, y: 120, w: 500, h: 560 }, path: () => P.rect(350, 120, 500, 560, 16),
+      draw(ctx) {
+        rr(ctx, 320, 90, 560, 620, 30, '#E0B04A'); rr(ctx, 332, 102, 536, 596, 24, '#F2CC6B');
+        const g = L.base.createLinearGradient(350, 120, 850, 680); g.addColorStop(0, '#CFE8F5'); g.addColorStop(1, '#F1F9FD');
+        rr(ctx, 350, 120, 500, 560, 16, g);
+        ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 18; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(430, 300); ctx.lineTo(560, 170); ctx.stroke();
+        ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(470, 340); ctx.lineTo(600, 210); ctx.stroke();
+        rr(ctx, 300, 720, 600, 60, 20, '#FFFFFF', '#C3E0EC', 3);
+        ctx.font = '60px system-ui'; ctx.textAlign = 'center'; ctx.fillText('🪥', 380, 770); ctx.fillText('🧴', 820, 770);
+      }
+    },
+    wc: {
+      name: 'de wc', ico: '🚽', bg: 'tiles', tools: ['borstel', 'schuim', 'water'],
+      mud: { type: 'blobs', c: ['#7A5A2A', '#8C6A33', '#5E4420'] }, grime: 'dust', what: 'viezigheid',
+      box: { x: 350, y: 330, w: 500, h: 400 },
+      path() { const p = new Path2D(); p.ellipse(600, 420, 250, 82, 0, 0, Math.PI * 2); p.moveTo(375, 440); p.bezierCurveTo(390, 620, 470, 690, 500, 700); p.lineTo(700, 700); p.bezierCurveTo(730, 690, 810, 620, 825, 440); p.closePath(); return p; },
+      draw(ctx) {
+        shadow(ctx, 600, 740, 200, 22);
+        rr(ctx, 430, 120, 340, 200, 26, '#FFFFFF', '#C5D0DA', 4); rr(ctx, 570, 135, 60, 26, 10, '#C5D0DA');
+        ctx.fillStyle = '#fff'; ctx.strokeStyle = '#C5D0DA'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(375, 440); ctx.bezierCurveTo(390, 620, 470, 690, 500, 700); ctx.lineTo(700, 700); ctx.bezierCurveTo(730, 690, 810, 620, 825, 440); ctx.closePath(); ctx.fill(); ctx.stroke();
+        rr(ctx, 480, 690, 240, 50, 14, '#FFFFFF', '#C5D0DA', 4);
+        ctx.beginPath(); ctx.ellipse(600, 420, 250, 82, 0, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#9FD3EA'; ctx.beginPath(); ctx.ellipse(600, 428, 190, 54, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#C8E8F5'; ctx.beginPath(); ctx.ellipse(600, 438, 120, 30, 0, 0, 7); ctx.fill();
+      }
+    },
+    raam: {
+      name: 'het raam', ico: '🪟', bg: 'wall', tools: ['spray', 'trekker', 'doek'],
+      mud: null, grime: 'window', what: 'stof en vieze vingers',
+      box: { x: 315, y: 125, w: 570, h: 530 }, path: () => P.rect(315, 125, 570, 530, 0),
+      draw(ctx) {
+        rr(ctx, 290, 100, 620, 580, 12, '#FFFFFF', '#E6D6DC', 3);
+        const g = L.base.createLinearGradient(0, 125, 0, 655); g.addColorStop(0, '#74C0FC'); g.addColorStop(1, '#D0EBFF');
+        ctx.fillStyle = g; ctx.fillRect(315, 125, 570, 530);
+        circle(ctx, 780, 220, 50, '#FFD43B');
+        ['#FFFFFF'].forEach(c => { circle(ctx, 430, 230, 30, c); circle(ctx, 465, 215, 38, c); circle(ctx, 505, 232, 28, c); });
+        ctx.fillStyle = '#69DB7C'; ctx.beginPath(); ctx.moveTo(315, 540); ctx.quadraticCurveTo(480, 470, 640, 540); ctx.quadraticCurveTo(780, 480, 885, 530); ctx.lineTo(885, 655); ctx.lineTo(315, 655); ctx.fill();
+        ctx.fillStyle = '#8C5A3C'; ctx.fillRect(700, 470, 18, 80); circle(ctx, 709, 450, 45, '#2F9E44');
+        ctx.fillStyle = '#FFFFFF'; ctx.fillRect(593, 125, 14, 530); ctx.fillRect(315, 383, 570, 14);
+        rr(ctx, 270, 670, 660, 30, 8, '#FFFFFF', '#E6D6DC', 3);
+        ctx.font = '64px system-ui'; ctx.textAlign = 'center'; ctx.fillText('🪴', 370, 672);
+      }
+    },
+    voetbal: {
+      name: 'de voetbal', ico: '⚽', bg: 'grass', tools: ['borstel', 'schuim', 'water', 'doek'],
+      mud: { type: 'blobs', c: ['#6B4426', '#7A5030', '#5A381E'] }, grime: 'dust', what: 'modder',
+      box: { x: 360, y: 160, w: 480, h: 480 }, path: () => P.circle(600, 400, 240),
+      draw(ctx) {
+        shadow(ctx, 610, 650, 210, 26);
+        ctx.save(); ctx.clip(P.circle(600, 400, 240));
+        ctx.fillStyle = '#FFFFFF'; ctx.fillRect(360, 160, 480, 480);
+        const pent = (cx, cy, r, rot) => { ctx.beginPath(); for (let k = 0; k < 5; k++) { const a = rot + k / 5 * Math.PI * 2; ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } ctx.closePath(); ctx.fill(); };
+        ctx.fillStyle = '#222';
+        pent(600, 400, 66, -Math.PI / 2);
+        ctx.strokeStyle = '#555'; ctx.lineWidth = 4;
+        for (let k = 0; k < 5; k++) {
+          const a = -Math.PI / 2 + (k + .5) / 5 * Math.PI * 2;
+          const ox = 600 + Math.cos(a) * 205, oy = 400 + Math.sin(a) * 205;
+          ctx.fillStyle = '#222'; pent(ox, oy, 62, a + Math.PI);
+          const ia = -Math.PI / 2 + k / 5 * Math.PI * 2;
+          ctx.beginPath(); ctx.moveTo(600 + Math.cos(ia) * 66, 400 + Math.sin(ia) * 66); ctx.lineTo(600 + Math.cos(ia) * 175, 400 + Math.sin(ia) * 175); ctx.stroke();
+        }
+        const g = L.base.createRadialGradient(520, 320, 30, 600, 400, 260); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.25)');
+        ctx.fillStyle = g; ctx.fillRect(360, 160, 480, 480);
+        ctx.restore();
+      }
+    },
+    schoen: {
+      name: 'de voetbalschoen', ico: '👟', bg: 'grass', tools: ['borstel', 'schuim', 'water', 'fohn'],
+      mud: { type: 'blobs', c: ['#6B4426', '#7A5030', '#5A381E'] }, grime: 'dust', what: 'modder',
+      box: { x: 270, y: 260, w: 680, h: 340 },
+      path() { const p = new Path2D(); p.moveTo(300, 560); p.lineTo(300, 330); p.quadraticCurveTo(300, 290, 340, 290); p.lineTo(470, 290); p.quadraticCurveTo(520, 292, 545, 340); p.lineTo(610, 420); p.quadraticCurveTo(720, 440, 830, 462); p.quadraticCurveTo(935, 485, 935, 560); p.closePath(); p.roundRect(280, 550, 670, 44, 20); return p; },
+      draw(ctx) {
+        shadow(ctx, 615, 640, 340, 20);
+        ctx.fillStyle = '#9AA5B1'; [330, 420, 700, 790, 880].forEach(x => rr(ctx, x - 14, 588, 28, 38, 8, '#9AA5B1'));
+        ctx.fillStyle = '#FF6FA5'; ctx.fill(new Path2D('M300 560 L300 330 Q300 290 340 290 L470 290 Q520 292 545 340 L610 420 Q720 440 830 462 Q935 485 935 560 Z'));
+        rr(ctx, 280, 550, 670, 44, 20, '#2B2B2B');
+        ctx.fillStyle = '#C2255C'; ctx.beginPath(); ctx.ellipse(400, 300, 90, 22, 0, 0, 7); ctx.fill();
+        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+        for (let k = 0; k < 4; k++) { const x = 520 + k * 34, y = 330 + k * 30; ctx.beginPath(); ctx.moveTo(x - 22, y + 12); ctx.lineTo(x + 22, y - 12); ctx.stroke(); }
+        ctx.fillStyle = '#FFD43B'; ctx.beginPath(); ctx.moveTo(700, 470); ctx.lineTo(650, 520); ctx.lineTo(690, 518); ctx.lineTo(660, 560); ctx.lineTo(740, 500); ctx.lineTo(700, 502); ctx.lineTo(730, 470); ctx.closePath(); ctx.fill();
+      }
+    }
+  };
+  const ROOMS = [
+    { name: 'Woonkamer', ico: '🛋️', c: '#2EA8A0', things: ['kleed', 'bank'] },
+    { name: 'Keuken', ico: '🍳', c: '#F59F00', things: ['bord', 'pan'] },
+    { name: 'Badkamer', ico: '🛁', c: '#4DABF7', things: ['spiegel', 'wc'] },
+    { name: 'Slaapkamer', ico: '🛏️', c: '#E64980', things: ['raam'] },
+    { name: 'Tuin', ico: '🌳', c: '#2F9E44', things: ['voetbal', 'schoen'] }
+  ];
+
+  // ---------- Dirt ----------
+  function clipTo(ctx, path) { ctx.save(); ctx.clip(path); }
+  function drawMud(ctx, th) {
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = rug.dirt[0]; ctx.globalAlpha = .88;
-    ctx.beginPath(); ctx.roundRect(x - 4, y - 4, w + 8, h + 8, 14); ctx.fill();
-    ctx.globalAlpha = 1;
-    for (let i = 0; i < 260; i++) {
-      const bx = rnd(x - 30, x + w + 30), by = rnd(y - 20, y + h + 20), r = rnd(14, 60);
-      if ((bx < x || bx > x + w || by < y || by > y + h) && Math.random() < .5) continue;
-      const g = ctx.createRadialGradient(bx, by, 0, bx, by, r);
-      const col = pick(rug.dirt);
-      g.addColorStop(0, col); g.addColorStop(.7, col + 'CC'); g.addColorStop(1, col + '00');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, r, 0, 7); ctx.fill();
+    if (!th.mud) return;
+    const { x, y, w, h } = th.box, path = th.path(), m = th.mud;
+    clipTo(ctx, path);
+    if (m.type === 'blobs') {
+      ctx.globalAlpha = .9; ctx.fillStyle = m.c[0]; ctx.fill(path); ctx.globalAlpha = 1;
+      for (let i = 0; i < 240; i++) {
+        const bx = rnd(x, x + w), by = rnd(y, y + h), r = rnd(14, 60), col = pick(m.c);
+        const g = ctx.createRadialGradient(bx, by, 0, bx, by, r);
+        g.addColorStop(0, col); g.addColorStop(.7, col + 'CC'); g.addColorStop(1, col + '00');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, r, 0, 7); ctx.fill();
+      }
+      for (let i = 0; i < 800; i++) { ctx.fillStyle = Math.random() < .5 ? 'rgba(0,0,0,.25)' : 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.arc(rnd(x, x + w), rnd(y, y + h), rnd(1, 4), 0, 7); ctx.fill(); }
+    } else if (m.type === 'crumbs') {
+      for (let i = 0; i < 1400; i++) {
+        ctx.fillStyle = pick(m.c); const s = rnd(3, 11), bx = rnd(x, x + w), by = rnd(y, y + h);
+        ctx.beginPath(); ctx.moveTo(bx, by - s); ctx.lineTo(bx + s, by + rnd(-2, s)); ctx.lineTo(bx - s * .6, by + s * .8); ctx.closePath(); ctx.fill();
+      }
+      for (let i = 0; i < 30; i++) { ctx.font = `${rnd(34, 54) | 0}px system-ui`; ctx.fillText(pick(['🍪', '🥨', '🍿']), rnd(x, x + w - 40), rnd(y + 40, y + h)); }
+    } else if (m.type === 'sauce') {
+      ctx.globalAlpha = .85;
+      for (let i = 0; i < 70; i++) { const bx = rnd(x, x + w), by = rnd(y, y + h), r = rnd(30, 80); ctx.fillStyle = pick(m.c); ctx.beginPath(); ctx.ellipse(bx, by, r, r * rnd(.6, 1), rnd(0, 3), 0, 7); ctx.fill(); }
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#F7D774'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+      for (let i = 0; i < 26; i++) { let px = rnd(x + 60, x + w - 60), py = rnd(y + 60, y + h - 60); ctx.beginPath(); ctx.moveTo(px, py); for (let k = 0; k < 4; k++) { const nx = px + rnd(-60, 60), ny = py + rnd(-60, 60); ctx.quadraticCurveTo(px + rnd(-50, 50), py + rnd(-50, 50), nx, ny); px = nx; py = ny; } ctx.stroke(); }
+      ctx.font = '44px system-ui'; for (let i = 0; i < 6; i++) ctx.fillText(pick(['🍅', '🧀', '🌿']), rnd(x + 80, x + w - 120), rnd(y + 100, y + h - 80));
     }
-    for (let i = 0; i < 900; i++) {
-      ctx.fillStyle = Math.random() < .5 ? 'rgba(0,0,0,.25)' : 'rgba(255,255,255,.12)';
-      ctx.beginPath(); ctx.arc(rnd(x, x + w), rnd(y, y + h), rnd(1, 4), 0, 7); ctx.fill();
-    }
+    ctx.restore();
   }
-  function drawGrime(ctx) {
-    const { x, y, w, h } = RUG;
+  function drawGrime(ctx, th) {
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = 'rgba(120, 95, 40, .42)'; ctx.fillRect(x, y, w, h);
-    for (let i = 0; i < 120; i++) {
-      const bx = rnd(x, x + w), by = rnd(y, y + h), r = rnd(10, 40);
-      ctx.fillStyle = `rgba(90, 65, 25, ${rnd(.12, .3).toFixed(2)})`;
-      ctx.beginPath(); ctx.ellipse(bx, by, r, r * rnd(.5, 1), rnd(0, 3), 0, 7); ctx.fill();
+    const { x, y, w, h } = th.box, path = th.path();
+    clipTo(ctx, path);
+    const g = th.grime;
+    const base = { dust: 'rgba(120,95,40,.42)', juice: 'rgba(120,40,120,.18)', grease: 'rgba(200,160,40,.3)', paste: 'rgba(150,160,170,.28)', window: 'rgba(130,120,100,.42)' }[g];
+    ctx.fillStyle = base; ctx.fill(path);
+    if (g === 'dust' || g === 'grease') for (let i = 0; i < 120; i++) { ctx.fillStyle = g === 'dust' ? `rgba(90,65,25,${rnd(.12, .3).toFixed(2)})` : `rgba(190,140,20,${rnd(.15, .35).toFixed(2)})`; const r = rnd(10, 40); ctx.beginPath(); ctx.ellipse(rnd(x, x + w), rnd(y, y + h), r, r * rnd(.5, 1), rnd(0, 3), 0, 7); ctx.fill(); }
+    if (g === 'juice') for (let i = 0; i < 14; i++) { ctx.fillStyle = pick(['rgba(134,46,156,.55)', 'rgba(232,89,12,.5)', 'rgba(120,70,30,.5)']); const r = rnd(30, 70); ctx.beginPath(); ctx.ellipse(rnd(x + 80, x + w - 80), rnd(y + 60, y + h - 40), r, r * rnd(.6, .9), rnd(0, 3), 0, 7); ctx.fill(); }
+    if (g === 'paste') {
+      for (let i = 0; i < 90; i++) { ctx.fillStyle = pick(['rgba(255,255,255,.95)', 'rgba(150,230,220,.95)', 'rgba(255,255,255,.8)']); circle(ctx, rnd(x, x + w), rnd(y, y + h), rnd(4, 14)); }
+      ctx.fillStyle = 'rgba(120,130,140,.3)'; for (let i = 0; i < 6; i++) { ctx.font = '110px system-ui'; ctx.globalAlpha = .25; ctx.fillText('🖐️', rnd(x, x + w - 110), rnd(y + 110, y + h)); ctx.globalAlpha = 1; }
     }
+    if (g === 'window') {
+      ctx.strokeStyle = 'rgba(110,95,70,.45)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      for (let i = 0; i < 40; i++) { const px = rnd(x, x + w), py = rnd(y, y + h - 80); ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + rnd(-6, 6), py + rnd(30, 90)); ctx.stroke(); circle(ctx, px, py, 6, 'rgba(110,95,70,.5)'); }
+      for (let i = 0; i < 5; i++) { ctx.font = '110px system-ui'; ctx.globalAlpha = .3; ctx.fillText('🖐️', rnd(x, x + w - 110), rnd(y + 110, y + h)); ctx.globalAlpha = 1; }
+    }
+    ctx.restore();
   }
-  // Foam texture: lots of white bubbles.
-  const foamTex = document.createElement('canvas');
-  foamTex.width = foamTex.height = 160;
-  {
-    const f = foamTex.getContext('2d');
+  // Foam: big white bubbles. Spray: a fine blue mist.
+  function texture(fn) { const c = document.createElement('canvas'); c.width = c.height = 160; fn(c.getContext('2d')); return L.foam.createPattern(c, 'repeat'); }
+  const FOAM = texture(f => {
     f.fillStyle = '#F4F8FC'; f.fillRect(0, 0, 160, 160);
     for (let i = 0; i < 170; i++) {
       const bx = rnd(0, 160), by = rnd(0, 160), r = rnd(3, 13);
       for (const [dx, dy] of [[0, 0], [160, 0], [-160, 0], [0, 160], [0, -160]]) {
-        f.fillStyle = '#FFFFFF'; f.beginPath(); f.arc(bx + dx, by + dy, r, 0, 7); f.fill();
-        f.strokeStyle = 'rgba(150, 180, 210, .55)'; f.lineWidth = 1.2; f.stroke();
-        f.fillStyle = 'rgba(255,255,255,.95)'; f.beginPath(); f.arc(bx + dx - r * .35, by + dy - r * .35, r * .25, 0, 7); f.fill();
+        circle(f, bx + dx, by + dy, r, '#FFFFFF', 'rgba(150,180,210,.55)', 1.2);
+        circle(f, bx + dx - r * .35, by + dy - r * .35, r * .25, 'rgba(255,255,255,.95)');
       }
     }
-  }
-  const foamPattern = layers.foam.createPattern(foamTex, 'repeat');
+  });
+  const MIST = texture(f => {
+    f.fillStyle = 'rgba(200,235,255,.75)'; f.fillRect(0, 0, 160, 160);
+    for (let i = 0; i < 260; i++) circle(f, rnd(0, 160), rnd(0, 160), rnd(1, 4), 'rgba(255,255,255,.95)', 'rgba(80,160,220,.5)', 1);
+  });
 
-  // ---------- Progress: a grid of cells over the rug ----------
-  const CELL = 20, GX = RUG.w / CELL, GY = RUG.h / CELL;
-  let grid = new Uint8Array(GX * GY), done = 0;
-  function resetGrid() { grid = new Uint8Array(GX * GY); done = 0; }
-  // Marks the cells whose centre is inside the tool's shape.
-  function markRect(cx, cy, hw, hh) { markBy(cx - hw, cy - hh, cx + hw, cy + hh, (px, py) => Math.abs(px - cx) <= hw && Math.abs(py - cy) <= hh); }
-  function markCircle(cx, cy, r) { markBy(cx - r, cy - r, cx + r, cy + r, (px, py) => (px - cx) ** 2 + (py - cy) ** 2 <= r * r); }
-  function markBy(x0, y0, x1, y1, inside) {
-    const gx0 = Math.max(0, Math.floor((x0 - RUG.x) / CELL)), gx1 = Math.min(GX - 1, Math.floor((x1 - RUG.x) / CELL));
-    const gy0 = Math.max(0, Math.floor((y0 - RUG.y) / CELL)), gy1 = Math.min(GY - 1, Math.floor((y1 - RUG.y) / CELL));
+  // ---------- Progress: a grid of cells over the thing ----------
+  const CELL = 20, GX = W / CELL, GY = H / CELL;
+  let on = new Uint8Array(GX * GY), hit = new Uint8Array(GX * GY), total = 0, done = 0;
+  function makeGrid(path) {
+    on = new Uint8Array(GX * GY); total = 0;
+    for (let gy = 0; gy < GY; gy++) for (let gx = 0; gx < GX; gx++) if (probe.isPointInPath(path, (gx + .5) * CELL, (gy + .5) * CELL)) { on[gy * GX + gx] = 1; total++; }
+  }
+  function resetHits() { hit = new Uint8Array(GX * GY); done = 0; }
+  function mark(x0, y0, x1, y1, inside) {
+    const gx0 = Math.max(0, Math.floor(x0 / CELL)), gx1 = Math.min(GX - 1, Math.floor(x1 / CELL));
+    const gy0 = Math.max(0, Math.floor(y0 / CELL)), gy1 = Math.min(GY - 1, Math.floor(y1 / CELL));
     for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
       const i = gy * GX + gx;
-      if (grid[i]) continue;
-      if (inside(RUG.x + (gx + .5) * CELL, RUG.y + (gy + .5) * CELL)) { grid[i] = 1; done++; }
+      if (!on[i] || hit[i]) continue;
+      if (inside((gx + .5) * CELL, (gy + .5) * CELL)) { hit[i] = 1; done++; }
     }
   }
-  const progress = () => done / grid.length;
+  const progress = () => total ? done / total : 1;
 
-  // ---------- The tools ----------
-  const SCRAPER_SVG = `<svg viewBox="0 0 150 230" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="150" height="12" rx="5" fill="#3B4650"/><rect x="5" y="9" width="140" height="18" rx="7" fill="#F4F7FA" stroke="#C5D0DA" stroke-width="2"/><rect x="65" y="24" width="20" height="150" rx="9" fill="#F4F7FA" stroke="#C5D0DA" stroke-width="2"/><rect x="61" y="150" width="28" height="74" rx="13" fill="#E9EEF3" stroke="#C5D0DA" stroke-width="2"/><circle cx="75" cy="208" r="6" fill="#9AA8B5"/></svg>`;
-  const DRYER_SVG = `<svg viewBox="0 0 150 150" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="34" width="42" height="34" rx="6" fill="#E64980"/><circle cx="82" cy="52" r="40" fill="#FF8FB1"/><circle cx="82" cy="52" r="20" fill="#FFE3EC"/><rect x="84" y="82" width="24" height="62" rx="11" fill="#E64980" transform="rotate(-14 96 112)"/><rect x="2" y="38" width="10" height="26" rx="3" fill="#C2255C"/></svg>`;
-  const TOOLS = [
-    { id: 'schraper', name: 'Schraper', ico: SCRAPER_SVG, say: 'Schraap de vieze laag van het kleed!', hw: 72, hh: 9 },
-    { id: 'schuim', name: 'Schuim', ico: '🧴', say: 'Spuit schuim op het hele kleed!', r: 46 },
-    { id: 'water', name: 'Water', ico: '🚿', say: 'Spoel het schuim weg met water!', r: 46 },
-    { id: 'fohn', name: 'Föhn', ico: DRYER_SVG, say: 'Föhn het kleed droog!', r: 60 }
-  ];
-  let level, tool, busy = false;
-
-  function drawToolbar() {
-    $('#tools').innerHTML = TOOLS.map((t, i) => `<div class="tool ${i === tool ? 'now' : i < tool ? 'ok' : ''}"><div class="ico">${t.ico}</div><div class="bar"><i id="bar${i}"></i></div></div>`).join('');
-  }
-  function setCursor() {
-    const t = TOOLS[tool], c = $('#cursor');
-    c.className = 'cursor ' + (t.id === 'schraper' ? 'scraper' : t.id === 'fohn' ? 'dryer' : 'emoji');
-    c.innerHTML = t.ico;
-  }
+  // ---------- Tools ----------
+  const SQUEEGEE = col => `<svg viewBox="0 0 150 230" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="150" height="12" rx="5" fill="#3B4650"/><rect x="5" y="9" width="140" height="18" rx="7" fill="${col}" stroke="#C5D0DA" stroke-width="2"/><rect x="65" y="24" width="20" height="150" rx="9" fill="${col}" stroke="#C5D0DA" stroke-width="2"/><rect x="61" y="150" width="28" height="74" rx="13" fill="#E9EEF3" stroke="#C5D0DA" stroke-width="2"/><circle cx="75" cy="208" r="6" fill="#9AA8B5"/></svg>`;
+  const DRYER = `<svg viewBox="0 0 150 150" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="34" width="42" height="34" rx="6" fill="#E64980"/><circle cx="82" cy="52" r="40" fill="#FF8FB1"/><circle cx="82" cy="52" r="20" fill="#FFE3EC"/><rect x="84" y="82" width="24" height="62" rx="11" fill="#E64980" transform="rotate(-14 96 112)"/><rect x="2" y="38" width="10" height="26" rx="3" fill="#C2255C"/></svg>`;
+  const VACUUM = `<svg viewBox="0 0 150 170" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="70" height="26" rx="10" fill="#3B4650"/><rect x="28" y="20" width="16" height="60" fill="#9AA8B5"/><rect x="20" y="70" width="110" height="64" rx="28" fill="#E03131"/><circle cx="104" cy="102" r="16" fill="#FFC9C9"/><rect x="90" y="128" width="22" height="40" rx="10" fill="#3B4650"/></svg>`;
+  const SPRAY = `<svg viewBox="0 0 120 170" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="6" width="44" height="18" rx="6" fill="#1C7ED6"/><rect x="30" y="0" width="56" height="42" rx="10" fill="#1C7ED6"/><rect x="56" y="38" width="18" height="34" fill="#1C7ED6"/><rect x="30" y="64" width="70" height="104" rx="18" fill="#74C0FC"/><rect x="40" y="96" width="50" height="40" rx="8" fill="#FFFFFF"/><text x="65" y="124" font-size="22" text-anchor="middle">✨</text></svg>`;
+  const CLOTH = `<svg viewBox="0 0 140 120" xmlns="http://www.w3.org/2000/svg"><path d="M6 10 Q70 -6 134 10 L126 110 Q70 122 14 110 Z" fill="#FFD43B"/><path d="M20 40 H122 M18 70 H124" stroke="#F59F00" stroke-width="8"/></svg>`;
+  // act: mud (take off the thick dirt), foam (put foam on), rinse (take foam and thin dirt off, makes it wet), dry.
+  const TOOLS = {
+    schraper:   { ico: SQUEEGEE('#F4F7FA'), cls: 'scraper', rect: [72, 9], act: 'mud', snd: 'scrape', say: 'Schraap de vieze laag eraf!' },
+    borstel:    { ico: '🪥', cls: 'emoji', r: 46, act: 'mud', snd: 'brush', say: 'Schrob het vuil weg met de borstel!' },
+    stofzuiger: { ico: VACUUM, cls: 'svgtool', r: 48, act: 'mud', snd: 'vacuum', say: 'Zuig alle kruimels op met de stofzuiger!' },
+    schuim:     { ico: '🧴', cls: 'emoji', r: 46, act: 'foam', snd: 'foam', say: 'Spuit overal schuim op!' },
+    spray:      { ico: SPRAY, cls: 'svgtool', r: 52, act: 'foam', mist: true, snd: 'spray', say: 'Spuit overal schoonmaakspray op!' },
+    water:      { ico: '🚿', cls: 'emoji', r: 46, act: 'rinse', snd: 'water', say: 'Spoel het schuim weg met water!' },
+    kraan:      { ico: '🚰', cls: 'emoji', r: 46, act: 'rinse', snd: 'water', say: 'Spoel alles af onder de kraan!' },
+    spons:      { ico: '🧽', cls: 'emoji', r: 48, act: 'rinse', snd: 'cloth', say: 'Veeg het schuim weg met de spons!' },
+    trekker:    { ico: SQUEEGEE('#74C0FC'), cls: 'scraper', rect: [72, 9], act: 'rinse', snd: 'squeegee', say: 'Trek de spray eraf met de trekker!' },
+    fohn:       { ico: DRYER, cls: 'dryer', r: 60, act: 'dry', snd: 'dry', say: 'Föhn alles droog!' },
+    doek:       { ico: CLOTH, cls: 'svgtool', r: 56, act: 'dry', snd: 'cloth', say: 'Wrijf alles droog met de doek!' }
+  };
 
   // ---------- Sound ----------
-  let actx, noise, noiseGain, noiseFilter;
-  function audio() {
-    if (!S.sound) return null;
+  // iPad only starts sound after a tap has ended, so the sound is switched on at the first tap (pointerup / touchend / click).
+  let A = null;
+  function unlock() {
+    if (!S.sound) return;
     try {
-      if (!actx) {
-        actx = new (window.AudioContext || window.webkitAudioContext)();
-        const buf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate), d = buf.getChannelData(0);
+      if (!A) {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = buf.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-        noise = actx.createBufferSource(); noise.buffer = buf; noise.loop = true;
-        noiseFilter = actx.createBiquadFilter(); noiseGain = actx.createGain(); noiseGain.gain.value = 0;
-        noise.connect(noiseFilter).connect(noiseGain).connect(actx.destination); noise.start();
+        const noise = ctx.createBufferSource(); noise.buffer = buf; noise.loop = true;
+        const filter = ctx.createBiquadFilter(), gain = ctx.createGain(); gain.gain.value = 0;
+        noise.connect(filter).connect(gain).connect(ctx.destination); noise.start();
+        const hum = ctx.createOscillator(), humF = ctx.createBiquadFilter(), humG = ctx.createGain();
+        hum.type = 'sawtooth'; humF.type = 'lowpass'; humF.frequency.value = 700; humG.gain.value = 0;
+        hum.connect(humF).connect(humG).connect(ctx.destination); hum.start();
+        A = { ctx, filter, gain, hum, humG };
       }
-      if (actx.state === 'suspended') actx.resume();
-      return actx;
-    } catch (e) { return null; }
+      if (A.ctx.state !== 'running') A.ctx.resume();
+    } catch (e) {}
   }
-  const SOUND = { schraper: ['bandpass', 700, .1], schuim: ['highpass', 2500, .07], water: ['lowpass', 1400, .16], fohn: ['bandpass', 350, .16] };
-  function hiss(on) {
-    const a = audio(); if (!a) return;
-    const [type, f, g] = SOUND[TOOLS[tool].id];
-    noiseFilter.type = type; noiseFilter.frequency.value = f;
-    noiseGain.gain.setTargetAtTime(on ? g : 0, a.currentTime, .05);
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, unlock, true));
+  const SND = {
+    scrape:   { type: 'bandpass', f: 900, q: 1.2, g: .55, speed: true },
+    brush:    { type: 'highpass', f: 2300, q: .7, g: .45, speed: true },
+    vacuum:   { type: 'lowpass', f: 1100, q: .7, g: .3, hum: 115 },
+    foam:     { type: 'highpass', f: 3600, q: .7, g: .32 },
+    spray:    { type: 'highpass', f: 4800, q: .7, g: .3 },
+    water:    { type: 'lowpass', f: 1300, q: .7, g: .5, blip: true },
+    cloth:    { type: 'bandpass', f: 1400, q: 1, g: .32, speed: true, squeak: true },
+    squeegee: { type: 'bandpass', f: 2200, q: 1.5, g: .25, speed: true, squeak: true },
+    dry:      { type: 'bandpass', f: 420, q: .8, g: .45, hum: 190 }
+  };
+  let sndNow = null;
+  function hiss(on, speed = 1) {
+    if (!A) return;
+    if (!th || !S.sound) { A.gain.gain.setTargetAtTime(0, A.ctx.currentTime, .04); A.humG.gain.setTargetAtTime(0, A.ctx.currentTime, .04); return; }
+    const s = SND[tool().snd], t = A.ctx.currentTime;
+    if (sndNow !== s) { A.filter.type = s.type; A.filter.frequency.value = s.f; A.filter.Q.value = s.q; if (s.hum) A.hum.frequency.value = s.hum; sndNow = s; }
+    const level = on ? s.g * (s.speed ? Math.min(1, .2 + speed * .9) : 1) : 0;
+    A.gain.gain.setTargetAtTime(level, t, .04);
+    A.humG.gain.setTargetAtTime(on && s.hum ? .07 : 0, t, .05);
+  }
+  function blip(f0, f1, dur = .08, vol = .12, type = 'sine') {
+    if (!A || !S.sound) return;
+    const c = A.ctx, o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + .02);
   }
   function tones(freqs, dur = .11) {
-    const a = audio(); if (!a) return;
-    const t0 = a.currentTime;
-    freqs.forEach((f, i) => {
-      const o = a.createOscillator(), g = a.createGain(), t = t0 + i * dur;
-      o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.16, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + dur * 1.8);
-      o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur * 2);
-    });
+    if (!A || !S.sound) return;
+    freqs.forEach((f, i) => setTimeout(() => blip(f, f * 1.01, dur * 1.6, .18), i * dur * 1000));
   }
   function say(text) {
+    if (!S.sound) return;
     try {
       const u = new SpeechSynthesisUtterance(text); u.lang = 'nl-NL'; u.rate = .92;
       const v = speechSynthesis.getVoices().find(v => (v.lang || '').toLowerCase().startsWith('nl')); if (v) u.voice = v;
       speechSynthesis.cancel(); speechSynthesis.speak(u);
     } catch (e) {}
   }
-  $('#soundBtn').addEventListener('click', () => { S.sound = !S.sound; save(); $('#soundBtn').textContent = S.sound ? '🔔' : '🔕'; if (!S.sound) hiss(false); });
-  $('#soundBtn').textContent = S.sound ? '🔔' : '🔕';
+  function setSoundIcons() { document.querySelectorAll('.soundBtn').forEach(b => { b.textContent = S.sound ? '🔔' : '🔕'; }); }
+  document.querySelectorAll('.soundBtn').forEach(b => b.addEventListener('click', () => {
+    S.sound = !S.sound; save(); setSoundIcons();
+    if (!S.sound) { hiss(false); try { speechSynthesis.cancel(); } catch (e) {} } else { unlock(); tones([660, 880]); }
+  }));
+  setSoundIcons();
 
   // ---------- Misem ----------
   function misemSVG(cheer) {
@@ -351,79 +629,96 @@ button { font: inherit; color: inherit; cursor: pointer; }
       <circle cx="-2.7" cy="-33.8" r=".95" fill="#fff"/><circle cx="3.7" cy="-33.8" r=".95" fill="#fff"/>
       <circle cx="0" cy="-27.8" r="1.3" fill="#3A2A1A"/><path d="M-2.6 -26 Q0 -23.4 2.6 -26" stroke="#3A2A1A" stroke-width="1" fill="none" stroke-linecap="round"/></svg>`;
   }
-  function tell(text, cheer, speak = true) { $('#say').textContent = text; $('#misem').innerHTML = misemSVG(cheer); if (speak) say(text); }
+  function tell(text, cheer) { $('#say').textContent = text; $('#misem').innerHTML = misemSVG(cheer); say(text); }
 
   // ---------- Particles ----------
   const parts = [];
-  function puff(type, x, y, rug) {
-    if (type === 'schraper') for (let i = 0; i < 2; i++) parts.push({ x: x + rnd(-70, 70), y, vx: rnd(-2, 2), vy: rnd(-3, -1), g: .25, life: 1, s: rnd(3, 7), col: pick(rug.dirt) });
-    if (type === 'schuim') for (let i = 0; i < 3; i++) parts.push({ x: x + rnd(-30, 30), y: y + rnd(-30, 30), vx: rnd(-1, 1), vy: rnd(-1.5, -.3), g: 0, life: 1, s: rnd(4, 10), col: '#FFFFFF', ring: true });
-    if (type === 'water') for (let i = 0; i < 4; i++) parts.push({ x: x + rnd(-14, 14) + 40, y: y - 70, vx: rnd(-1.6, -.4), vy: rnd(5, 8), g: .1, life: .6, s: rnd(2, 4), col: '#4DABF7', until: y + rnd(-20, 20) });
-    if (type === 'fohn') for (let i = 0; i < 2; i++) parts.push({ x: x + rnd(-40, 40), y: y + rnd(-40, 40), vx: rnd(-3, 3), vy: rnd(-3, 3), g: 0, life: .8, s: rnd(8, 18), col: 'rgba(255,255,255,.8)', line: true });
+  function puff(t, x, y, th) {
+    const dirt = th.mud ? th.mud.c : ['#8C6A33'];
+    if (t.act === 'mud') for (let i = 0; i < 2; i++) parts.push({ x: x + (t.rect ? rnd(-70, 70) : rnd(-30, 30)), y, vx: rnd(-2.5, 2.5), vy: rnd(-3.5, -1), g: .25, life: 1, s: rnd(3, 7), col: pick(dirt) });
+    if (t.act === 'foam') for (let i = 0; i < 3; i++) parts.push({ x: x + rnd(-30, 30), y: y + rnd(-30, 30), vx: rnd(-1, 1), vy: rnd(-1.5, -.3), g: 0, life: 1, s: rnd(4, 10), ring: true, mist: t.mist });
+    if (t.act === 'rinse') for (let i = 0; i < 4; i++) parts.push({ x: x + rnd(-14, 14) + (t.rect ? rnd(-60, 60) : 40), y: y - (t.rect ? 0 : 70), vx: rnd(-1.6, -.4), vy: rnd(5, 8), g: .1, life: .6, s: rnd(2, 4), col: '#4DABF7', until: y + rnd(-20, 20) });
+    if (t.act === 'dry') for (let i = 0; i < 2; i++) parts.push({ x: x + rnd(-40, 40), y: y + rnd(-40, 40), vx: rnd(-3, 3), vy: rnd(-3, 3), g: 0, life: .8, s: rnd(8, 18), col: 'rgba(255,255,255,.85)', line: true });
   }
   function tick() {
-    const ctx = layers.fx;
+    const ctx = L.fx;
     ctx.clearRect(0, 0, W, H);
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i];
       p.x += p.vx; p.y += p.vy; p.vy += p.g; p.life -= .03;
-      if (p.until && p.y > p.until) { p.life = 0; }
+      if (p.until && p.y > p.until) p.life = 0;
       if (p.life <= 0) { parts.splice(i, 1); continue; }
       ctx.globalAlpha = Math.max(0, p.life);
-      if (p.ring) { ctx.strokeStyle = 'rgba(150,180,210,.8)'; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, 7); ctx.fill(); ctx.stroke(); }
+      if (p.ring) circle(ctx, p.x, p.y, p.s, p.mist ? 'rgba(220,240,255,.9)' : '#fff', 'rgba(120,170,210,.8)', 2);
       else if (p.line) { ctx.strokeStyle = p.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + p.vx * 6, p.y + p.vy * 6); ctx.stroke(); }
-      else { ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, 7); ctx.fill(); }
+      else circle(ctx, p.x, p.y, p.s, p.col);
     }
     ctx.globalAlpha = 1;
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
 
-  // ---------- Using a tool ----------
+  // ---------- Playing ----------
+  let th = null, thId = null, step = 0, busy = false, thPath = null;
+  const tool = () => { const id = th.tools[Math.min(step, th.tools.length - 1)]; return { id, ...TOOLS[id] }; };
+
+  function drawToolbar() {
+    $('#tools').innerHTML = th.tools.map((id, i) => `<div class="tool ${i === step ? 'now' : i < step ? 'ok' : ''}"><div class="ico">${TOOLS[id].ico}</div><div class="bar"><i id="bar${i}"></i></div></div>`).join('');
+  }
+  function setCursor() { const t = tool(), c = $('#cursor'); c.className = 'cursor ' + t.cls; c.innerHTML = t.ico; }
+
   function apply(x, y) {
-    const t = TOOLS[tool], rug = RUGS[level % RUGS.length];
-    if (t.id === 'schraper') {
-      const m = layers.mud; m.save(); m.globalCompositeOperation = 'destination-out'; m.fillRect(x - t.hw, y - t.hh, t.hw * 2, t.hh * 2 + 6); m.restore();
-      markRect(x, y, t.hw, t.hh + 3);
-    } else if (t.id === 'schuim') {
-      const f = layers.foam; f.fillStyle = foamPattern;
+    const t = tool();
+    const erase = (ctx, fn) => { ctx.save(); ctx.clip(thPath); ctx.globalCompositeOperation = 'destination-out'; fn(ctx); ctx.restore(); };
+    const shape = ctx => { if (t.rect) ctx.fillRect(x - t.rect[0], y - t.rect[1], t.rect[0] * 2, t.rect[1] * 2 + 6); else { ctx.beginPath(); ctx.arc(x, y, t.r, 0, 7); ctx.fill(); } };
+    if (t.act === 'mud') erase(L.mud, shape);
+    if (t.act === 'foam') {
+      const f = L.foam; f.save(); f.clip(thPath); f.fillStyle = t.mist ? MIST : FOAM;
       f.beginPath(); f.arc(x, y, t.r, 0, 7); f.fill();
-      for (let k = 0; k < 2; k++) { f.beginPath(); f.arc(x + rnd(-t.r, t.r), y + rnd(-t.r, t.r), rnd(10, 24), 0, 7); f.fill(); }
-      markCircle(x, y, t.r);
-    } else if (t.id === 'water') {
-      for (const id of ['foam', 'grime']) { const c = layers[id]; c.save(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.arc(x, y, t.r, 0, 7); c.fill(); c.restore(); }
-      const w = layers.wet; w.fillStyle = '#1E3F66'; w.beginPath(); w.arc(x, y, t.r + 4, 0, 7); w.fill();
-      markCircle(x, y, t.r);
-    } else if (t.id === 'fohn') {
-      const w = layers.wet; w.save(); w.globalCompositeOperation = 'destination-out'; w.beginPath(); w.arc(x, y, t.r, 0, 7); w.fill(); w.restore();
-      markCircle(x, y, t.r);
+      if (!t.mist) for (let k = 0; k < 2; k++) { f.beginPath(); f.arc(x + rnd(-t.r, t.r), y + rnd(-t.r, t.r), rnd(10, 24), 0, 7); f.fill(); }
+      f.restore();
     }
-    puff(t.id, x, y, rug);
+    if (t.act === 'rinse') {
+      erase(L.foam, shape); erase(L.grime, shape);
+      const w = L.wet; w.save(); w.clip(thPath); w.fillStyle = '#1E3F66';
+      if (t.rect) w.fillRect(x - t.rect[0], y - t.rect[1] - 4, t.rect[0] * 2, t.rect[1] * 2 + 14); else { w.beginPath(); w.arc(x, y, t.r + 4, 0, 7); w.fill(); }
+      w.restore();
+    }
+    if (t.act === 'dry') erase(L.wet, shape);
+    if (t.rect) mark(x - t.rect[0], y - t.rect[1] - 3, x + t.rect[0], y + t.rect[1] + 6, () => true);
+    else mark(x - t.r, y - t.r, x + t.r, y + t.r, (px, py) => (px - x) ** 2 + (py - y) ** 2 <= t.r * t.r);
+    puff(t, x, y, th);
+    const s = SND[t.snd];
+    if (s.blip && Math.random() < .05) blip(rnd(450, 900), rnd(1000, 1500), .07, .1);
   }
 
-  let down = null, last = null, lastSound = 0;
+  let down = null, last = null, lastT = 0;
   function toStage(e) {
     const r = stage.getBoundingClientRect();
-    const lift = e.pointerType === 'touch' ? r.height * .09 : 0; // the tool sits a little above the finger, so you can see it
+    const lift = e.pointerType === 'touch' ? r.height * .09 : 0; // the tool sits a bit above the finger
     return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top - lift) / r.height * H };
   }
   function moveCursor(p) { const c = $('#cursor'); c.style.left = p.x / W * 100 + '%'; c.style.top = p.y / H * 100 + '%'; c.style.opacity = 1; }
   stage.addEventListener('pointerdown', e => {
-    if (busy) return;
+    if (busy || !th) return;
     e.preventDefault();
     stage.setPointerCapture(e.pointerId);
+    unlock();
     const p = toStage(e);
-    down = e.pointerId; last = p; moveCursor(p);
-    document.querySelector('.hint-hand')?.remove();
-    hiss(true); apply(p.x, p.y); update();
+    down = e.pointerId; last = p; lastT = performance.now(); moveCursor(p);
+    stage.querySelector('.hint-hand')?.remove();
+    hiss(true, .6); apply(p.x, p.y); update();
   });
   stage.addEventListener('pointermove', e => {
     const p = toStage(e);
     moveCursor(p);
     if (down !== e.pointerId || busy) return;
-    const d = Math.hypot(p.x - last.x, p.y - last.y), steps = Math.max(1, Math.ceil(d / 8));
+    const now = performance.now(), d = Math.hypot(p.x - last.x, p.y - last.y), speed = d / Math.max(8, now - lastT);
+    const steps = Math.max(1, Math.ceil(d / 8));
     for (let i = 1; i <= steps; i++) apply(last.x + (p.x - last.x) * i / steps, last.y + (p.y - last.y) * i / steps);
-    last = p;
+    last = p; lastT = now;
+    hiss(true, speed);
+    if (SND[tool().snd].squeak && speed > .9 && Math.random() < .08) blip(1500, 2100, .06, .06, 'triangle');
     update();
   });
   const up = e => { if (down === e.pointerId) { down = null; hiss(false); } };
@@ -431,40 +726,40 @@ button { font: inherit; color: inherit; cursor: pointer; }
   stage.addEventListener('pointercancel', up);
   stage.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') $('#cursor').style.opacity = 0; });
 
-  const CHEERS = ['Goed zo!', 'Super!', 'Mooi!', 'Kijk eens hoe schoon!'];
+  const CHEERS = ['Goed zo!', 'Super!', 'Mooi!', 'Kijk eens!', 'Knap gedaan!'];
   function update() {
     const pr = progress();
-    const bar = $('#bar' + tool); if (bar) bar.style.width = Math.min(100, pr / .95 * 100) + '%';
-    if (pr >= .95 && !busy) finishTool();
+    const bar = $('#bar' + step); if (bar) bar.style.width = Math.min(100, pr / .95 * 100) + '%';
+    if (pr >= .95 && !busy) finishStep();
   }
-
-  // When a tool is (almost) done, the rest of its layer is finished off for you.
-  function finishTool() {
+  // At 95% the last bits of a step are done for you.
+  function finishStep() {
     busy = true; down = null; hiss(false);
-    const t = TOOLS[tool], { x, y, w, h } = RUG;
-    if (t.id === 'schraper') layers.mud.clearRect(0, 0, W, H);
-    if (t.id === 'schuim') { const f = layers.foam; f.fillStyle = foamPattern; f.beginPath(); f.roundRect(x - 6, y - 6, w + 12, h + 12, 16); f.fill(); }
-    if (t.id === 'water') { layers.foam.clearRect(0, 0, W, H); layers.grime.clearRect(0, 0, W, H); const c = layers.wet; c.fillStyle = '#1E3F66'; c.fillRect(x, y, w, h); }
-    if (t.id === 'fohn') layers.wet.clearRect(0, 0, W, H);
-    tones([660, 880], .09);
-    tool++;
-    if (tool >= TOOLS.length) { drawToolbar(); setTimeout(levelDone, 300); return; }
-    drawToolbar(); setCursor(); resetGrid();
-    tell(pick(CHEERS) + ' ' + TOOLS[tool].say, true);
-    setTimeout(() => { busy = false; }, 500);
+    const t = tool();
+    if (t.act === 'mud') L.mud.clearRect(0, 0, W, H);
+    if (t.act === 'foam') { const f = L.foam; f.save(); f.clip(thPath); f.fillStyle = t.mist ? MIST : FOAM; f.fillRect(0, 0, W, H); f.restore(); }
+    if (t.act === 'rinse') { L.foam.clearRect(0, 0, W, H); L.grime.clearRect(0, 0, W, H); const w = L.wet; w.save(); w.clip(thPath); w.fillStyle = '#1E3F66'; w.fillRect(0, 0, W, H); w.restore(); }
+    if (t.act === 'dry') L.wet.clearRect(0, 0, W, H);
+    tones([660, 880, 1175], .1);
+    step++;
+    drawToolbar();
+    if (step >= th.tools.length) { setTimeout(thingDone, 300); return; }
+    setCursor(); resetHits();
+    setTimeout(() => { blip(300, 600, .15, .12, 'triangle'); tell(pick(CHEERS) + ' ' + tool().say, true); busy = false; }, 450);
   }
 
-  function levelDone() {
-    const rug = RUGS[level % RUGS.length];
-    S.clean++; S.level = level + 1; save();
-    $('#count').textContent = '🧼 ' + S.clean;
+  function thingDone() {
+    S.clean++; S.done[thId] = (S.done[thId] || 0) + 1;
+    if (thId === 'kleed') S.kleed++;
+    save();
     const sh = document.createElement('div'); sh.className = 'shine'; stage.appendChild(sh); setTimeout(() => sh.remove(), 2600);
-    for (let i = 0; i < 40; i++) parts.push({ x: rnd(RUG.x, RUG.x + RUG.w), y: rnd(RUG.y, RUG.y + RUG.h), vx: 0, vy: rnd(-1.5, -.5), g: 0, life: 1.4, s: rnd(3, 7), col: '#FFF59D' });
+    const { x, y, w, h } = th.box;
+    for (let i = 0; i < 40; i++) parts.push({ x: rnd(x, x + w), y: rnd(y, y + h), vx: 0, vy: rnd(-1.5, -.5), g: 0, life: 1.4, s: rnd(3, 7), col: '#FFF59D' });
     tones([523, 659, 784, 1047, 784, 1047], .12);
     confetti();
-    tell(`Wauw, ${rug.name} is weer helemaal schoon!`, true);
+    tell(`Wauw! ${th.name[0].toUpperCase() + th.name.slice(1)} is weer helemaal schoon!`, true);
     $('#cursor').style.opacity = 0;
-    $('#next').hidden = false;
+    $('#again').hidden = false; $('#back').hidden = false;
   }
   function confetti() {
     const bits = ['🎉', '⭐', '✨', '🫧', '💖', '🌟'];
@@ -476,22 +771,36 @@ button { font: inherit; color: inherit; cursor: pointer; }
     }
   }
 
-  function startLevel() {
-    level = S.level; tool = 0; busy = false;
-    const rug = RUGS[level % RUGS.length];
-    const b = layers.base; b.clearRect(0, 0, W, H); roomBackground(b); drawRug(b, rug);
-    drawGrime(layers.grime); drawMud(layers.mud, rug);
-    layers.wet.clearRect(0, 0, W, H); layers.foam.clearRect(0, 0, W, H);
-    resetGrid(); drawToolbar(); setCursor();
-    $('#next').hidden = true;
-    $('#count').textContent = '🧼 ' + S.clean;
+  function start(id) {
+    thId = id; th = THINGS[id]; step = 0; busy = false; thPath = th.path();
+    $('#house').hidden = true; $('#playing').hidden = false; window.scrollTo(0, 0);
+    $('#objName').textContent = th.name[0].toUpperCase() + th.name.slice(1);
+    const b = L.base; b.clearRect(0, 0, W, H); BG[th.bg](b); th.draw(b);
+    drawGrime(L.grime, th); drawMud(L.mud, th);
+    L.wet.clearRect(0, 0, W, H); L.foam.clearRect(0, 0, W, H); parts.length = 0;
+    makeGrid(thPath); resetHits(); drawToolbar(); setCursor();
+    $('#again').hidden = true; $('#back').hidden = true;
     const c = $('#cursor'); c.style.left = '50%'; c.style.top = '58%'; c.style.opacity = 1;
+    stage.querySelector('.hint-hand')?.remove();
     const hand = document.createElement('div'); hand.className = 'hint-hand'; hand.textContent = '👆';
     hand.style.left = '46%'; hand.style.top = '70%'; stage.appendChild(hand);
-    tell(`Oei! Er zit ${rug.what} op ${rug.name}. ${TOOLS[0].say}`, false, S.clean === 0);
+    tell(`Oei! Er zit ${th.what} op ${th.name}. ${tool().say}`);
   }
-  $('#next').addEventListener('click', startLevel);
-  startLevel();
+  $('#again').addEventListener('click', () => start(thId));
+
+  function showHouse() {
+    hiss(false); th = null; hiss(false);
+    $('#playing').hidden = true; $('#house').hidden = false;
+    $('#count').textContent = '🧼 ' + S.clean;
+    $('#rooms').innerHTML = ROOMS.map(r => `<div class="room" style="--rc:${r.c}"><h3>${r.ico} ${r.name}</h3><div class="objs">${r.things.map(id => {
+      const t = THINGS[id], n = S.done[id] || 0;
+      return `<button class="obj" data-id="${id}"><span class="e">${t.ico}</span><span class="n">${t.name.replace(/^(de|het) /, '')}</span>${n ? `<span class="ok">✓ ${n}</span>` : ''}</button>`;
+    }).join('')}</div></div>`).join('');
+    $('#rooms').querySelectorAll('.obj').forEach(b => b.addEventListener('click', () => { unlock(); blip(500, 800, .08, .12); start(b.dataset.id); }));
+  }
+  $('#back').addEventListener('click', showHouse);
+  $('#toHouse').addEventListener('click', showHouse);
+  showHouse();
 })();
 </script>
 </body>
