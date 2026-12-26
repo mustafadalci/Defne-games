@@ -95,6 +95,9 @@ h2 { font-family: var(--display); font-weight: 600; font-size: clamp(1.5rem, 5vw
 .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #1F7A42; }
 .confetti { position: fixed; top: -40px; font-size: 1.8rem; pointer-events: none; z-index: 30; animation: fall linear forwards; }
 @keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
+.volpop { position: fixed; z-index: 40; top: 72px; right: max(14px, env(safe-area-inset-right, 0px)); background: #fff; border-radius: 20px; padding: 12px 16px; box-shadow: 0 10px 30px rgba(20,40,60,.25); display: flex; align-items: center; gap: 10px; font-size: 1.4rem; }
+.volpop input { width: min(46vw, 260px); height: 36px; accent-color: var(--accent); }
+.volpop .btn { font-size: 1rem; padding: 8px 14px; }
 .tip { margin: 0; font-weight: 700; color: var(--muted); font-size: .95rem; }
 </style>
 </head>
@@ -106,11 +109,11 @@ h2 { font-family: var(--display); font-weight: 600; font-size: clamp(1.5rem, 5vw
       <a class="home" href="index.html" aria-label="Naar alle spelletjes">🏠</a>
       <div class="brand">Grote schoonmaak</div>
       <span class="pill" id="count" title="Schoongemaakt">🧼 0</span>
-      <button class="icon-btn soundBtn" aria-label="Geluid aan of uit">🔔</button>
+      <button class="icon-btn soundBtn" aria-label="Geluid harder of zachter">🔊</button>
     </header>
     <h2>Wat ga je schoonmaken?</h2>
     <div class="rooms" id="rooms"></div>
-    <p class="tip">Hoor je niks op de iPad? Zet dan het geluid harder en kijk of de iPad niet op stil staat.</p>
+    <p class="tip">Hoor je niks? Tik op 🔊 rechtsboven en zet het geluid harder. Zet ook het volume van de iPad zelf hoger.</p>
   </section>
 
   <!-- Cleaning one thing -->
@@ -119,7 +122,7 @@ h2 { font-family: var(--display); font-weight: 600; font-size: clamp(1.5rem, 5vw
       <button class="home" id="toHouse" aria-label="Terug naar het huis">🏡</button>
       <div class="brand" id="objName"></div>
       <div class="tools" id="tools"></div>
-      <button class="icon-btn soundBtn" aria-label="Geluid aan of uit">🔔</button>
+      <button class="icon-btn soundBtn" aria-label="Geluid harder of zachter">🔊</button>
     </header>
     <div class="stage" id="stage">
       <canvas id="base"></canvas>
@@ -140,6 +143,11 @@ h2 { font-family: var(--display); font-weight: 600; font-size: clamp(1.5rem, 5vw
   </section>
 </div>
 
+<div class="volpop" id="volpop" hidden>
+  <span>🔈</span><input type="range" id="vol" min="0" max="100" step="5" aria-label="Volume"><span>🔊</span>
+  <button class="btn blue" id="volTest">▶︎ Test</button>
+</div>
+
 <script>
 (() => {
   'use strict';
@@ -149,11 +157,13 @@ h2 { font-family: var(--display); font-weight: 600; font-size: clamp(1.5rem, 5vw
 
   // ---------- Saved ----------
   const KEY = 'poetsen-v1';
-  const fresh = () => ({ clean: 0, sound: true, done: {}, kleed: 0 });
+  const fresh = () => ({ clean: 0, vol: .8, done: {}, kleed: 0 });
   let S;
   try { S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = fresh(); }
   if (S.level != null && S.kleed === 0) S.kleed = S.level; // from the first version (rugs only)
   S.done = S.done || {};
+  if (typeof S.vol !== 'number') S.vol = S.sound === false ? 0 : .8; // older saves had only sound on/off
+  delete S.sound;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
   // ---------- Canvases ----------
@@ -546,25 +556,32 @@ h2 { font-family: var(--display); font-weight: 600; font-size: clamp(1.5rem, 5vw
 
   // ---------- Sound ----------
   // iPad only starts sound after a tap has ended, so the sound is switched on at the first tap (pointerup / touchend / click).
+  // Everything goes through one master volume (the slider) and a compressor, so it can be loud without crackling.
   let A = null;
+  const on = () => S.vol > 0;
   function unlock() {
-    if (!S.sound) return;
+    if (!on()) return;
     try {
+      if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback';
       if (!A) {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const master = ctx.createGain(), comp = ctx.createDynamicsCompressor();
+        master.connect(comp).connect(ctx.destination);
         const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = buf.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
         const noise = ctx.createBufferSource(); noise.buffer = buf; noise.loop = true;
         const filter = ctx.createBiquadFilter(), gain = ctx.createGain(); gain.gain.value = 0;
-        noise.connect(filter).connect(gain).connect(ctx.destination); noise.start();
+        noise.connect(filter).connect(gain).connect(master); noise.start();
         const hum = ctx.createOscillator(), humF = ctx.createBiquadFilter(), humG = ctx.createGain();
         hum.type = 'sawtooth'; humF.type = 'lowpass'; humF.frequency.value = 700; humG.gain.value = 0;
-        hum.connect(humF).connect(humG).connect(ctx.destination); hum.start();
-        A = { ctx, filter, gain, hum, humG };
+        hum.connect(humF).connect(humG).connect(master); hum.start();
+        A = { ctx, master, filter, gain, hum, humG };
+        setMaster();
       }
       if (A.ctx.state !== 'running') A.ctx.resume();
     } catch (e) {}
   }
+  function setMaster() { if (A) A.master.gain.setTargetAtTime(S.vol * 2.2, A.ctx.currentTime, .03); }
   ['pointerup', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, unlock, true));
   const SND = {
     scrape:   { type: 'bandpass', f: 900, q: 1.2, g: .55, speed: true },
@@ -578,39 +595,50 @@ h2 { font-family: var(--display); font-weight: 600; font-size: clamp(1.5rem, 5vw
     dry:      { type: 'bandpass', f: 420, q: .8, g: .45, hum: 190 }
   };
   let sndNow = null;
-  function hiss(on, speed = 1) {
+  function hiss(on_, speed = 1) {
     if (!A) return;
-    if (!th || !S.sound) { A.gain.gain.setTargetAtTime(0, A.ctx.currentTime, .04); A.humG.gain.setTargetAtTime(0, A.ctx.currentTime, .04); return; }
+    if (!th || !on()) { A.gain.gain.setTargetAtTime(0, A.ctx.currentTime, .04); A.humG.gain.setTargetAtTime(0, A.ctx.currentTime, .04); return; }
     const s = SND[tool().snd], t = A.ctx.currentTime;
     if (sndNow !== s) { A.filter.type = s.type; A.filter.frequency.value = s.f; A.filter.Q.value = s.q; if (s.hum) A.hum.frequency.value = s.hum; sndNow = s; }
-    const level = on ? s.g * (s.speed ? Math.min(1, .2 + speed * .9) : 1) : 0;
+    const level = on_ ? s.g * (s.speed ? Math.min(1, .2 + speed * .9) : 1) : 0;
     A.gain.gain.setTargetAtTime(level, t, .04);
-    A.humG.gain.setTargetAtTime(on && s.hum ? .07 : 0, t, .05);
+    A.humG.gain.setTargetAtTime(on_ && s.hum ? .07 : 0, t, .05);
   }
   function blip(f0, f1, dur = .08, vol = .12, type = 'sine') {
-    if (!A || !S.sound) return;
+    if (!A || !on()) return;
     const c = A.ctx, o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
     o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-    o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + .02);
+    o.connect(g).connect(A.master); o.start(t); o.stop(t + dur + .02);
   }
   function tones(freqs, dur = .11) {
-    if (!A || !S.sound) return;
+    if (!A || !on()) return;
     freqs.forEach((f, i) => setTimeout(() => blip(f, f * 1.01, dur * 1.6, .18), i * dur * 1000));
   }
   function say(text) {
-    if (!S.sound) return;
+    if (!on()) return;
     try {
-      const u = new SpeechSynthesisUtterance(text); u.lang = 'nl-NL'; u.rate = .92;
+      const u = new SpeechSynthesisUtterance(text); u.lang = 'nl-NL'; u.rate = .92; u.volume = Math.min(1, .3 + S.vol);
       const v = speechSynthesis.getVoices().find(v => (v.lang || '').toLowerCase().startsWith('nl')); if (v) u.voice = v;
       speechSynthesis.cancel(); speechSynthesis.speak(u);
     } catch (e) {}
   }
-  function setSoundIcons() { document.querySelectorAll('.soundBtn').forEach(b => { b.textContent = S.sound ? '🔔' : '🔕'; }); }
-  document.querySelectorAll('.soundBtn').forEach(b => b.addEventListener('click', () => {
-    S.sound = !S.sound; save(); setSoundIcons();
-    if (!S.sound) { hiss(false); try { speechSynthesis.cancel(); } catch (e) {} } else { unlock(); tones([660, 880]); }
+  // Volume: the speaker button opens a slider.
+  const VOLICON = () => S.vol === 0 ? '🔇' : S.vol < .35 ? '🔈' : S.vol < .7 ? '🔉' : '🔊';
+  function setSoundIcons() { document.querySelectorAll('.soundBtn').forEach(b => { b.textContent = VOLICON(); }); }
+  const volpop = $('#volpop'), volIn = $('#vol');
+  document.querySelectorAll('.soundBtn').forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation();
+    volIn.value = Math.round(S.vol * 100);
+    volpop.hidden = !volpop.hidden;
   }));
+  document.addEventListener('pointerdown', e => { if (!volpop.hidden && !e.target.closest('#volpop, .soundBtn')) volpop.hidden = true; });
+  volIn.addEventListener('input', () => {
+    S.vol = volIn.value / 100; save(); setSoundIcons();
+    if (on()) { unlock(); setMaster(); } else { hiss(false); try { speechSynthesis.cancel(); } catch (e) {} }
+  });
+  volIn.addEventListener('change', () => { if (on()) tones([660, 880, 1175], .09); });
+  $('#volTest').addEventListener('click', () => { unlock(); setMaster(); tones([523, 659, 784], .12); say('Hallo Defne!'); });
   setSoundIcons();
 
   // ---------- Misem ----------
