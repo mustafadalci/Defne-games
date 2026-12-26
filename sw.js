@@ -1,6 +1,6 @@
 // Offline support: every file the games need is cached on first visit.
 // Bump VERSION when files are added or removed.
-const VERSION = 'defne-v25';
+const VERSION = 'defne-v26';
 const FILES = [
   './', 'index.html', 'pizza.html', 'klas.html', 'voetbal.html', 'stad.html', 'stad3d.html', 'lezen.html', 'kamer.html', 'poetsen.html', 'pop.html', 'boeken.js', 'boeken/ridder-roa.jpg', 'stad.css', 'stad-kern.js', 'vendor/three.module.min.js', 'sommen.js', 'pwa.js', 'manifest.webmanifest',
   'fonts/fonts.css', 'fonts/fredoka-latin-1.woff2', 'fonts/fredoka-latin-ext-0.woff2',
@@ -19,15 +19,20 @@ self.addEventListener('activate', e => {
 });
 
 // Serve from the cache straight away, and refresh the cached copy in the background when online.
+// Pages and scripts: always the newest from the internet when there is internet, the saved copy when offline.
+// Everything else (pictures, fonts, libraries): the saved copy straight away, refreshed in the background.
 self.addEventListener('fetch', e => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin) return;
+  const page = req.mode === 'navigate' || url.pathname.endsWith('/') || /\.(html|js|css|webmanifest)$/.test(url.pathname);
   e.respondWith(caches.open(VERSION).then(async cache => {
     const cached = await cache.match(req, { ignoreSearch: true });
-    const fresh = fetch(req).then(res => {
+    const fresh = fetch(req, page ? { cache: 'no-cache' } : undefined).then(res => {
       if (res.ok) cache.put(req, res.clone());
       return res;
-    }).catch(() => cached);
-    return cached || fresh;
+    });
+    if (page) return fresh.catch(() => cached || Response.error());
+    return cached || fresh.catch(() => cached);
   }));
 });
