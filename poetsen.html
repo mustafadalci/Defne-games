@@ -558,9 +558,9 @@ h2 { font-family: var(--display); font-weight: 600; font-size: clamp(1.5rem, 5vw
   // iPad only starts sound after a tap has ended, so the sound is switched on at the first tap (pointerup / touchend / click).
   // Everything goes through one master volume (the slider) and a compressor, so it can be loud without crackling.
   let A = null;
-  const on = () => S.vol > 0;
+  const soundOn = () => S.vol > 0;
   function unlock() {
-    if (!on()) return;
+    if (!soundOn()) return;
     try {
       if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback';
       if (!A) {
@@ -597,7 +597,7 @@ h2 { font-family: var(--display); font-weight: 600; font-size: clamp(1.5rem, 5vw
   let sndNow = null;
   function hiss(on_, speed = 1) {
     if (!A) return;
-    if (!th || !on()) { A.gain.gain.setTargetAtTime(0, A.ctx.currentTime, .04); A.humG.gain.setTargetAtTime(0, A.ctx.currentTime, .04); return; }
+    if (!th || !soundOn()) { A.gain.gain.setTargetAtTime(0, A.ctx.currentTime, .04); A.humG.gain.setTargetAtTime(0, A.ctx.currentTime, .04); return; }
     const s = SND[tool().snd], t = A.ctx.currentTime;
     if (sndNow !== s) { A.filter.type = s.type; A.filter.frequency.value = s.f; A.filter.Q.value = s.q; if (s.hum) A.hum.frequency.value = s.hum; sndNow = s; }
     const level = on_ ? s.g * (s.speed ? Math.min(1, .2 + speed * .9) : 1) : 0;
@@ -605,18 +605,18 @@ h2 { font-family: var(--display); font-weight: 600; font-size: clamp(1.5rem, 5vw
     A.humG.gain.setTargetAtTime(on_ && s.hum ? .07 : 0, t, .05);
   }
   function blip(f0, f1, dur = .08, vol = .12, type = 'sine') {
-    if (!A || !on()) return;
+    if (!A || !soundOn()) return;
     const c = A.ctx, o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
     o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
     o.connect(g).connect(A.master); o.start(t); o.stop(t + dur + .02);
   }
   function tones(freqs, dur = .11) {
-    if (!A || !on()) return;
+    if (!A || !soundOn()) return;
     freqs.forEach((f, i) => setTimeout(() => blip(f, f * 1.01, dur * 1.6, .18), i * dur * 1000));
   }
   function say(text) {
-    if (!on()) return;
+    if (!soundOn()) return;
     try {
       const u = new SpeechSynthesisUtterance(text); u.lang = 'nl-NL'; u.rate = .92; u.volume = Math.min(1, .3 + S.vol);
       const v = speechSynthesis.getVoices().find(v => (v.lang || '').toLowerCase().startsWith('nl')); if (v) u.voice = v;
@@ -635,9 +635,9 @@ h2 { font-family: var(--display); font-weight: 600; font-size: clamp(1.5rem, 5vw
   document.addEventListener('pointerdown', e => { if (!volpop.hidden && !e.target.closest('#volpop, .soundBtn')) volpop.hidden = true; });
   volIn.addEventListener('input', () => {
     S.vol = volIn.value / 100; save(); setSoundIcons();
-    if (on()) { unlock(); setMaster(); } else { hiss(false); try { speechSynthesis.cancel(); } catch (e) {} }
+    if (soundOn()) { unlock(); setMaster(); } else { hiss(false); try { speechSynthesis.cancel(); } catch (e) {} }
   });
-  volIn.addEventListener('change', () => { if (on()) tones([660, 880, 1175], .09); });
+  volIn.addEventListener('change', () => { if (soundOn()) tones([660, 880, 1175], .09); });
   $('#volTest').addEventListener('click', () => { unlock(); setMaster(); tones([523, 659, 784], .12); say('Hallo Defne!'); });
   setSoundIcons();
 
